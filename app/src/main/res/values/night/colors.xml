@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="background">#141020</color>
+    <color name="on_background">#F5F2FF</color>
+    <color name="surface">#1E192E</color>
+    <color name="surface_variant">#26203C</color>
+    <color name="on_surface">#F5F2FF</color>
+    <color name="card_bg">#1E192E</color>
+    <color name="divider">#3A3255</color>
+    <color name="stroke">#443A66</color>
+    <color name="hint_text">#8A84A0</color>
+    <color name="error_container">#2A1A1A</color>
+    <color name="success_container">#1A2A1A</color>
+</resources>

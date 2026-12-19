@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      Оригинальная палитра бренда «Экзамент».
+      Никаких зелёных оттенков Duolingo, сов с логотипа и т.п.
+    -->
+    <color name="primary">#5B4AEC</color>
+    <color name="primary_container">#E8EDFF</color>
+    <color name="on_primary">#FFFFFF</color>
+    <color name="primary_variant">#4533C8</color>
+
+    <color name="secondary">#F6A700</color>
+    <color name="secondary_container">#FFEFD2</color>
+    <color name="on_secondary">#3A2700</color>
+
+    <color name="background">#FCFAFF</color>
+    <color name="on_background">#1E1B2B</color>
+    <color name="surface">#FFFFFF</color>
+    <color name="surface_variant">#F3EEFF</color>
+    <color name="on_surface">#1E1B2B</color>
+
+    <color name="error">#C62828</color>
+    <color name="error_container">#FFEBEE</color>
+    <color name="on_error">#FFFFFF</color>
+
+    <color name="success">#2E7D32</color>
+    <color name="success_container">#E8F5E9</color>
+    <color name="on_success">#FFFFFF</color>
+
+    <color name="hint_text">#8A84A0</color>
+    <color name="divider">#E8E4FF</color>
+    <color name="card_bg">#FFFFFF</color>
+    <color name="stroke">#D8D2FF</color>
+
+    <color name="overlay_dim">#66000000</color>
+    <color name="transparent">#00000000</color>
+</resources>

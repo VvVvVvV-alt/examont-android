@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <!--
+      Запрет извлечения данных приложения через adb backup / резервное копирование.
+      PII и кэш подсказок не должны попадать в бэкап пользователя.
+    -->
+    <rules>
+        <domain name="com.examont.app">
+            <exclude path="/" />
+        </domain>
+    </rules>
+</data-extraction-rules>

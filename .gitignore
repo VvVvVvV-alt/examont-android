@@ -1,0 +1,27 @@
+# Android / Gradle
+*.iml
+.gradle
+/build/
+/app/build/
+/core/build/
+/captures/
+*.keystore
+*.jks
+local.properties
+*.log
+
+# Secrets (не коммитить)
+.env
+*.env
+secrets.json
+google-services.json
+*-keystore.properties
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/
+*.swp

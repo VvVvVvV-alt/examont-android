@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Экзамент</string>
+    <string name="hello_bobrsvet">Привет, я Бобрсвет — твой помощник к ЕГЭ и ОГЭ.</string>
+
+    <!-- Onboarding -->
+    <string name="onboarding_title">Готовимся к экзаменам без стресса</string>
+    <string name="onboarding_subtitle">Короткие сессии, XP, серии дней и подсказки, когда что-то непонятно.</string>
+    <string name="onboarding_skip">Пропустить</string>
+    <string name="onboarding_next">Далее</string>
+    <string name="onboarding_done">Начать</string>
+
+    <!-- Home -->
+    <string name="home_greeting">Добрый день</string>
+    <string name="home_daily_goal">Цель дня</string>
+    <string name="home_tasks_done">задано решено</string>
+    <string name="home_xp">XP</string>
+    <string name="home_streak">Серия</string>
+    <string name="home_level">Уровень</string>
+    <string name="home_subjects">Предметы</string>
+    <string name="home_review_errors">Повтор ошибок</string>
+    <string name="home_mix">Микс по всем предметам</string>
+
+    <!-- Task screen -->
+    <string name="task_question">Задание</string>
+    <string name="task_answer_yours">Ваш ответ</string>
+    <string name="task_submit">Проверить</string>
+    <string name="task_hint_button">Не понял</string>
+    <string name="task_hint_loading">Формирую подсказку…</string>
+    <string name="task_hint_limit">Подсказки на сегодня закончились. Оформите подписку.</string>
+    <string name="task_hint_fallback">Статическая подсказка недоступна для этого задания.</string>
+    <string name="task_correct">Верно!</string>
+    <string name="task_incorrect">Неверно</string>
+    <string name="task_explanation">Разбор</string>
+    <string name="task_next">Следующее задание</string>
+    <string name="task_finish">Завершить сессию</string>
+    <string name="task_source">Источник: %s</string>
+
+    <!-- Navigation / bottom -->
+    <string name="nav_home">Главная</string>
+    <string name="nav_profile">Профиль</string>
+    <string name="nav_store">Подписка</string>
+
+    <!-- Errors -->
+    <string name="err_no_internet">Нет соединения с интернетом</string>
+    <string name="err_try_again">Попробовать снова</string>
+    <string name="err_unknown">Произошла ошибка</string>
+
+    <!-- AI hint -->
+    <string name="ai_hint_title">Подсказка от ИИ</string>
+    <string name="ai_hint_too_long">Подсказка слишком длинная, сокращаем…</string>
+
+    <!-- Content import (debug/admin) -->
+    <string name="import_title">Импорт контента</string>
+    <string name="import_pick_file">Выберите JSON/CSV файл</string>
+</resources>

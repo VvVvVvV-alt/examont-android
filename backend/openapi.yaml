@@ -1,0 +1,371 @@
+openapi: 3.0.3
+info:
+  title: Экзамент API
+  description: |
+    Бэкенд тренажёра ЕГЭ/ОГЭ «Экзамент».
+    Ключ LLM НЕ передаётся клиенту — все запросы к ИИ проходят через этот бэкенд.
+  version: 1.0.0
+servers:
+  - url: https://api.examont.invalid/api
+    description: Продакшен (секреты и pinning на сервере сборки)
+  - url: https://debug.examont.invalid/api
+    description: Отладка
+
+tags:
+  - name: auth
+  - name: content
+  - name: attempts
+  - name: ai
+  - name: users
+  - name: subscription
+
+security:
+  - bearerAuth: []
+
+paths:
+  /auth/register:
+    post:
+      tags: [auth]
+      summary: Регистрация с captcha и верификацией email
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: Создан
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '400':
+          description: Ошибка валидации / captcha
+
+  /auth/login:
+    post:
+      tags: [auth]
+      summary: Вход (email + пароль, Argon2id)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Токены
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+
+  /auth/refresh:
+    post:
+      tags: [auth]
+      summary: Обновление access по refresh
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshRequest'
+      responses:
+        '200':
+          description: Новая пара токенов
+
+  /auth/verify-email:
+    post:
+      tags: [auth]
+      summary: Подтверждение email по токену
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifyEmailRequest'
+      responses:
+        '200':
+          description: Email подтверждён
+
+  /exams:
+    get:
+      tags: [content]
+      summary: Список экзаменов (ЕГЭ / ОГЭ)
+      security: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Exam'
+
+  /subjects:
+    get:
+      tags: [content]
+      summary: Список предметов (с фильтром по экзамену)
+      parameters:
+        - in: query
+          name: exam
+          schema:
+            type: string
+            enum: [ЕГЭ, ОГЭ]
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Subject'
+
+  /tasks:
+    get:
+      tags: [content]
+      summary: Список заданий с фильтрами (allowlist на поля сортировки)
+      parameters:
+        - in: query
+          name: subject
+          schema: { type: string }
+        - in: query
+          name: exam
+          schema: { type: string }
+        - in: query
+          name: year
+          schema: { type: integer, minimum: 2000, maximum: 2100 }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+        - in: query
+          name: offset
+          schema: { type: integer, minimum: 0, default: 0 }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Task'
+
+  /tasks/{taskId}:
+    get:
+      tags: [content]
+      summary: Одно задание (без correctVariantId — клиент не получает ключ)
+      parameters:
+        - in: path
+          name: taskId
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+
+  /attempts:
+    post:
+      tags: [attempts]
+      summary: Проверить ответ (сервер — источник истины, античит)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubmitAttemptRequest'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnswerResult'
+
+  /ai/hint:
+    post:
+      tags: [ai]
+      summary: |
+        ИИ-подсказка «Не понял».
+        Ключ LLM только на сервере. Ответ кэшируется по taskId + тип.
+        Лимит N на пользователя в день.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AiHintRequest'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiHintResponse'
+        '403':
+          description: Лимит подсказок исчерпан (нужна подписка)
+        '429':
+          description: Rate limit
+
+  /users/me:
+    get:
+      tags: [users]
+      summary: Профиль текущего пользователя
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfile'
+
+  /subscription/status:
+    post:
+      tags: [subscription]
+      summary: Статус подписки (открывает лимиты подсказок)
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubscriptionStatus'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Краткий access-токен; refresh — отдельно.
+
+  schemas:
+    Exam:
+      type: object
+      properties:
+        id: { type: string }
+        title: { type: string }
+        slug: { type: string }
+
+    Subject:
+      type: object
+      properties:
+        id: { type: string }
+        title: { type: string }
+        slug: { type: string }
+
+    Variant:
+      type: object
+      properties:
+        id: { type: string }
+        text: { type: string }
+
+    Task:
+      type: object
+      properties:
+        id: { type: string }
+        exam: { type: string }
+        subject: { type: string }
+        year: { type: integer }
+        topic: { type: string }
+        text: { type: string }
+        imageUrl: { type: string, nullable: true }
+        variants:
+          type: array
+          items: { $ref: '#/components/schemas/Variant' }
+        correctVariantId: { type: string, nullable: true, writeOnly: true }
+        staticHint: { type: string, nullable: true }
+        source: { type: string }
+        license: { type: string }
+        createdAt: { type: string, format: date }
+        updatedAt: { type: string, format: date }
+
+    RegisterRequest:
+      type: object
+      required: [email, password, name]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string, minLength: 8 }
+        name: { type: string, maxLength: 64 }
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string }
+
+    RefreshRequest:
+      type: object
+      required: [refreshToken]
+      properties:
+        refreshToken: { type: string }
+
+    VerifyEmailRequest:
+      type: object
+      required: [email, token]
+      properties:
+        email: { type: string, format: email }
+        token: { type: string }
+
+    AuthResponse:
+      type: object
+      properties:
+        accessToken: { type: string }
+        refreshToken: { type: string }
+        user: { $ref: '#/components/schemas/UserProfile' }
+
+    SubmitAttemptRequest:
+      type: object
+      required: [taskId, variantId]
+      properties:
+        taskId: { type: string }
+        variantId: { type: string }
+
+    AnswerResult:
+      type: object
+      properties:
+        taskId: { type: string }
+        isCorrect: { type: boolean }
+        correctVariantId: { type: string }
+        xpAwarded: { type: integer }
+        explanation: { type: string, nullable: true }
+        userXp: { type: integer }
+        userLevel: { type: integer }
+        streak: { type: integer }
+        goalDone: { type: boolean }
+
+    AiHintRequest:
+      type: object
+      required: [taskId, taskText]
+      properties:
+        taskId: { type: string }
+        taskText: { type: string, maxLength: 4000 }
+        selectedVariantId: { type: string, nullable: true }
+        userLocale: { type: string, default: "ru" }
+
+    AiHintResponse:
+      type: object
+      properties:
+        hint: { type: string, description: "2–4 предложения, без готового ответа" }
+        cached: { type: boolean }
+
+    UserProfile:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        email: { type: string, nullable: true }
+        xp: { type: integer }
+        level: { type: integer }
+        streak: { type: integer }
+        dailyGoal: { type: integer }
+        hintsUsedToday: { type: integer }
+        hintsLimitPerDay: { type: integer }
+        isSubscribed: { type: boolean }
+
+    SubscriptionStatus:
+      type: object
+      properties:
+        isSubscribed: { type: boolean }
+        plan: { type: string, nullable: true }
+        expiresAt: { type: string, nullable: true }
