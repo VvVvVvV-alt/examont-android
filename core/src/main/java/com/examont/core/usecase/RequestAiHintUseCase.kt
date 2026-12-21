@@ -1,8 +1,14 @@
 package com.examont.core.usecase
 
-import com.examont.core.model.*
+import com.examont.core.model.AiHintRequest
+import com.examont.core.model.Hint
+import com.examont.core.model.HintType
+import com.examont.core.model.Task
 import com.examont.core.repository.AiHintRepository
-import kotlinx.coroutines.flow.*
+import com.examont.core.repository.TaskRepository
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.flow
 
 /**
  * Вариант «Не понял»: формирует запрос на бэкенд, соблюдает лимиты,
@@ -13,10 +19,6 @@ class RequestAiHintUseCase(
     private val taskRepository: TaskRepository
 ) {
 
-    /**
-     * Выполнить запрос подсказки для задания.
-     * Результат: Hint с подсказкой ≤ 4 предложений (ограничение на стороне бэкенда).
-     */
     suspend fun execute(task: Task, selectedVariantId: String?): Result<Hint> {
         val request = AiHintRequest(
             taskId = task.id,
@@ -24,19 +26,24 @@ class RequestAiHintUseCase(
             selectedVariantId = selectedVariantId
         )
 
-        return aiHintRepository.getHint(request).recover { failure ->
-            // Fallback: статическая подсказка из задания, если LLM/сеть недоступны
-            task.staticHint?.let {
-                Result.success(
-                    Hint(
-                        taskId = task.id,
-                        type = HintType.STATIC,
-                        text = it,
-                        source = "static_fallback"
+        return aiHintRepository.getHint(request).fold(
+            onSuccess = { hint -> Result.success(hint) },
+            onFailure = { failure ->
+                val staticHint = task.staticHint
+                if (staticHint != null) {
+                    Result.success(
+                        Hint(
+                            taskId = task.id,
+                            type = HintType.STATIC,
+                            text = staticHint,
+                            source = "static_fallback"
+                        )
                     )
-                )
-            } ?: Result.failure(failure)
-        }
+                } else {
+                    Result.failure(failure)
+                }
+            }
+        )
     }
 
     fun hintsUsedToday(): Flow<Int> = flow {

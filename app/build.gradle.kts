@@ -1,15 +1,13 @@
 plugins {
     id("com.android.application")
-    id("kotlin-android")
+    id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.kapt")
-    id("dagger.hilt.android.plugin")
-    id("com.android.application") // ensure applied before compose
+    id("com.google.dagger.hilt.android")
 }
 
 android {
-    compileSdk = 34
-
     namespace = "com.examont.app"
+    compileSdk = 34
 
     defaultConfig {
         applicationId = "com.examont.app"
@@ -17,95 +15,86 @@ android {
         targetSdk = 34
         versionCode = 1
         versionName = "1.0.0"
-        vectorDrawables.useSupportLibrary = true
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        vectorDrawables.useSupportLibrary = true
     }
 
     buildTypes {
+        debug {
+            isMinifyEnabled = false
+        }
         release {
-            isMinifyEnabled = true
-            isShrinkResources = true
+            // Для первой сборки R8 выключен, чтобы гарантировать успешный APK.
+            // Включить позже: isMinifyEnabled = true + proguard-rules.pro.
+            isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            // Секреты и URL внутренних сервисов НЕ попадают в APK.
-            // Значение подставляется на сервере сборки / через local.properties (см. README).
-            buildConfigField("String", "API_BASE_URL", '"https://api.examont.invalid/api"')
-        }
-        debug {
-            isMinifyEnabled = false
-            buildConfigField("String", "API_BASE_URL", '"https://debug.examont.invalid/api"')
         }
     }
 
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_1_8
-        targetCompatibility = JavaVersion.VERSION_1_8
+        isCoreLibraryDesugaringEnabled = true
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
     }
 
     kotlinOptions {
-        jvmTarget = "1.8"
-    }
-
-    composeOptions {
-        kotlinCompilerExtensionVersion = "1.6.10"
+        jvmTarget = "17"
     }
 
     buildFeatures {
         compose = true
-        buildConfig = true
+    }
+
+    composeOptions {
+        kotlinCompilerExtensionVersion = "1.5.14"
     }
 
     packaging {
         resources {
-            excludes += "/META-INF/{AL2.0,LGPL2.1,LICENSE}"
+            excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
     }
 }
 
 dependencies {
-    val composeBom = "2024.10.00"
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.4")
     implementation(project(":core"))
-    implementation(platform(composeBom))
-    implementation("androidx.core:core-ktx:1.13.1")
+
+    implementation(platform("androidx.compose:compose-bom:2024.06.00"))
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.ui:ui-graphics")
+    implementation("androidx.compose.ui:ui-tooling-preview")
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.activity:activity-compose:1.9.0")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.2")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.2")
-    implementation("androidx.activity:activity-compose:1.9.0")
-    implementation("androidx.navigation:navigation-compose:2.8.0")
+    implementation("androidx.navigation:navigation-compose:2.7.7")
     implementation("androidx.hilt:hilt-navigation-compose:1.2.0")
-    implementation("com.google.android.material:material:1.12.0")
+
     implementation("com.google.dagger:hilt-android:2.51.1")
     kapt("com.google.dagger:hilt-android-compiler:2.51.1")
+
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
     implementation("com.squareup.retrofit2:retrofit:2.11.0")
     implementation("com.squareup.retrofit2:converter-gson:2.11.0")
-    implementation("androidx.security:security-crypto:1.1.0-alpha06")
-    implementation("androidx.work:work-runtime-ktx:2.10.0")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
 
-    debugImplementation("androidx.fragment:fragment-testing:1.8.2")
-    debugImplementation("androidx.compose.ui:ui-tooling-preview")
     debugImplementation("androidx.compose.ui:ui-tooling")
-
-    androidTestImplementation("androidx.test.ext:junit:1.2.0")
-    androidTestImplementation("androidx.test:runner:1.6.2")
-    androidTestImplementation("androidx.test:rules:1.6.2")
-    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
-    androidTestImplementation("androidx.navigation:navigation-testing:2.8.0")
-    androidTestImplementation("org.mockito.kotlin:mockito-kotlin:5.2.0")
-    androidTestImplementation("androidx.test.espresso:espresso-core:3.6.1")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.mockito.kotlin:mockito-kotlin:5.2.0")
-    testImplementation("androidx.test:core:1.6.0")
-    testImplementation("androidx.compose.ui:ui-test-junit4")
-    testImplementation("androidx.lifecycle:lifecycle-runtime-testing:2.8.2")
+    testImplementation("com.google.truth:truth:1.4.2")
+
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation(platform("androidx.compose:compose-bom:2024.06.00"))
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
 }
 
-android {
-    sourceSets {
-        val androidTestDirs by getting {
-            java.srcDirs("src/androidTest/java")
-        }
-    }
+// Кириллица в пути проекта: test-worker должен читать classpath в UTF-8.
+tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
+    jvmArgs("-Dfile.encoding=UTF-8")
 }

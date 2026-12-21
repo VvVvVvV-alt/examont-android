@@ -18,8 +18,8 @@ fun ProfileScreen() {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center
         ) {
-            Text(text = "Профиль", style = androidx.compose.material3.MaterialTheme.typography.h2)
-            Text(text = "XP, серия, уровень — скоро с бэкендом.", style = androidx.compose.material3.MaterialTheme.typography.body1)
+            Text(text = "Профиль", style = androidx.compose.material3.MaterialTheme.typography.titleLarge)
+            Text(text = "XP, серия, уровень — скоро с бэкендом.", style = androidx.compose.material3.MaterialTheme.typography.bodyLarge)
         }
     }
 }

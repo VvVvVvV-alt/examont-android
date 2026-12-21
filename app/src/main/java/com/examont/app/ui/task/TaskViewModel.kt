@@ -2,107 +2,102 @@ package com.examont.app.ui.task
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.hilt.lifecycle.HiltViewModel
-import com.examont.core.model.Task
 import com.examont.core.model.Hint
-import com.examont.core.model.AnswerResult
-import com.examont.core.repository.TaskRepository
-import com.examont.core.repository.AiHintRepository
+import com.examont.core.model.Task
 import com.examont.core.repository.HintLimitExceeded
+import com.examont.core.repository.TaskRepository
 import com.examont.core.usecase.RequestAiHintUseCase
 import com.examont.core.usecase.SubmitAttemptUseCase
+import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
 class TaskViewModel @Inject constructor(
     private val taskRepository: TaskRepository,
-    private val aiHintRepository: AiHintRepository,
     private val requestAiHintUseCase: RequestAiHintUseCase,
     private val submitAttemptUseCase: SubmitAttemptUseCase
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(TaskUiState.Loading)
+    private val _uiState = MutableStateFlow<TaskUiState>(TaskUiState.Loading)
     val uiState: StateFlow<TaskUiState> = _uiState.asStateFlow()
 
-    private val _hintState = MutableStateFlow(HintUiState.Idle)
+    private val _hintState = MutableStateFlow<HintUiState>(HintUiState.Idle)
     val hintState: StateFlow<HintUiState> = _hintState.asStateFlow()
 
-    private var currentTaskId: String = ""
-
     fun loadTask(taskId: String) {
-        currentTaskId = taskId
         viewModelScope.launch {
             _uiState.value = TaskUiState.Loading
-            try {
-                val task = taskRepository.getTask(taskId).first()
-                if (task == null) {
-                    _uiState.value = TaskUiState.Error("Задание не найдено")
+            runCatching {
+                taskRepository.getTask(taskId).first()
+            }.onSuccess { task ->
+                _uiState.value = if (task != null) {
+                    TaskUiState.Success(task)
                 } else {
-                    _uiState.value = TaskUiState.Success(task)
+                    TaskUiState.Error("Задание не найдено")
                 }
-            } catch (e: Exception) {
-                _uiState.value = TaskUiState.Error(e.message ?: "Не удалось загрузить задание")
+            }.onFailure { error ->
+                _uiState.value = TaskUiState.Error(error.message ?: "Не удалось загрузить задание")
             }
         }
     }
 
     fun selectVariant(variantId: String) {
         val current = _uiState.value
-        if (current !is TaskUiState.Success) return
-        _uiState.value = current.copy(selectedVariantId = variantId)
+        if (current is TaskUiState.Success) {
+            _uiState.value = current.copy(selectedVariantId = variantId)
+        }
     }
 
     fun checkAnswer() {
         val current = _uiState.value
-        if (current !is TaskUiState.Success || current.selectedVariantId.isNullOrEmpty()) return
+        if (current !is TaskUiState.Success) return
+        val variantId = current.selectedVariantId ?: return
+
         viewModelScope.launch {
             _uiState.value = current.copy(isChecking = true)
-            try {
-                val result = submitAttemptUseCase.execute(current.task.id, current.selectedVariantId!!)
-                if (result is Result.Failure) {
-                    _uiState.value = current.copy(
+            val result = submitAttemptUseCase.execute(current.task.id, variantId)
+            _uiState.value = result.fold(
+                onSuccess = { answer ->
+                    current.copy(
                         isChecking = false,
-                        error = result.exceptionOrNull()?.message ?: "Ошибка проверки"
+                        isCorrect = answer.isCorrect,
+                        correctVariantId = answer.correctVariantId,
+                        explanation = answer.explanation,
+                        xpAwarded = answer.xpAwarded
                     )
-                } else {
-                    val r = result.getOrThrow()
-                    _uiState.value = current.copy(
+                },
+                onFailure = { error ->
+                    current.copy(
                         isChecking = false,
-                        isCorrect = r.isCorrect,
-                        correctVariantId = r.correctVariantId,
-                        explanation = r.explanation,
-                        xpAwarded = r.xpAwarded
+                        error = error.message ?: "Ошибка проверки"
                     )
                 }
-            } catch (e: Exception) {
-                _uiState.value = current.copy(isChecking = false, error = e.message ?: "Ошибка проверки")
-            }
+            )
         }
     }
 
     fun requestHint() {
         val current = _uiState.value
         if (current !is TaskUiState.Success) return
-        if (current.isChecking) return
 
         _hintState.value = HintUiState.Loading
         viewModelScope.launch {
             val result = requestAiHintUseCase.execute(current.task, current.selectedVariantId)
-            _hintState.value = when (result) {
-                is Result.Success -> HintUiState.Success(result.getOrThrow())
-                is Result.Failure -> {
-                    val ex = result.exceptionOrNull()
-                    if (ex is HintLimitExceeded) {
-                        HintUiState.LimitExceeded(ex.used, ex.limit)
+            _hintState.value = result.fold(
+                onSuccess = { hint -> HintUiState.Success(hint) },
+                onFailure = { error ->
+                    if (error is HintLimitExceeded) {
+                        HintUiState.LimitExceeded(error.used, error.limit)
                     } else {
-                        HintUiState.Error(ex?.message ?: "Не удалось получить подсказку")
+                        HintUiState.Error(error.message ?: "Не удалось получить подсказку")
                     }
                 }
-            }
+            )
         }
     }
 }

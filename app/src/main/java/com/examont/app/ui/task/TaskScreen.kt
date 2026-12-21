@@ -1,213 +1,206 @@
 package com.examont.app.ui.task
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.examont.app.theme.ExamontTheme
+import androidx.navigation.NavHostController
 import com.examont.app.theme.ExamontColor
+import com.examont.app.ui.common.ErrorScreen
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TaskScreen(
     taskId: String,
-    navController: androidx.navigation.compose.NavHostController,
+    navController: NavHostController,
     taskViewModel: TaskViewModel = hiltViewModel()
 ) {
     val uiState by taskViewModel.uiState.collectAsState()
     val hintState by taskViewModel.hintState.collectAsState()
 
-    taskViewModel.loadTask(taskId)
+    LaunchedEffect(taskId) {
+        taskViewModel.loadTask(taskId)
+    }
 
-    ExamontTheme {
-        Scaffold(
-            topBar = {
-                TopAppBar(
-                    title = { Text(text = "Задание") },
-                    navigationIcon = {
-                        IconButton(onClick = { navController.popBackStack() }) {
-                            Icon(
-                                imageVector = ArrowBack,
-                                contentDescription = "Назад"
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(text = "Задание") },
+                navigationIcon = {
+                    TextButton(onClick = { navController.popBackStack() }) {
+                        Text(text = "← Назад")
+                    }
+                }
+            )
+        }
+    ) { paddingValues ->
+        val state = uiState
+        val hint = hintState
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            when (state) {
+                is TaskUiState.Loading -> {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator()
+                    }
+                }
+                is TaskUiState.Error -> {
+                    ErrorScreen(state.message) { taskViewModel.loadTask(taskId) }
+                }
+                is TaskUiState.Success -> {
+                    val task = state.task
+
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Text(
+                                text = "${task.subject} · ${task.topic} · ${task.year}",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = task.text,
+                                style = MaterialTheme.typography.bodyLarge
+                            )
+                            Text(
+                                text = "Источник: ${task.source} (${task.license})",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
-                )
-            }
-        ) { paddingValues ->
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues)
-                    .padding(16.dp),
-                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)
-            ) {
-                when (uiState) {
-                    is TaskUiState.Loading -> {
-                        androidx.compose.foundation.layout.Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            CircularProgressIndicator(modifier = Modifier.size(24.dp))
-                        }
-                    }
-                    is TaskUiState.Error -> {
-                        androidx.compose.material3.Text(text = uiState.message)
-                    }
-                    is TaskUiState.Success -> {
-                        val task = uiState.task
 
-                        Card(modifier = Modifier.fillMaxWidth(), elevation = 2.dp) {
-                            androidx.compose.foundation.layout.Column(
-                                modifier = Modifier.padding(16.dp)
-                            ) {
-                                Text(
-                                    text = "${task.subject} · ${task.topic} · ${task.year}",
-                                    style = androidx.compose.material3.MaterialTheme.typography.labelLarge,
-                                    color = androidx.compose.material3.MaterialTheme.colorScheme.primary
-                                )
-                                Text(
-                                    text = task.text,
-                                    style = androidx.compose.material3.MaterialTheme.typography.bodyLarge
-                                )
-                                Text(
-                                    text = "Источник: ${task.source} (${task.license})",
-                                    style = androidx.compose.material3.MaterialTheme.typography.caption,
-                                    color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
+                    Text(
+                        text = "Выберите ответ:",
+                        style = MaterialTheme.typography.titleMedium
+                    )
 
-                        LazyColumn(
+                    task.variants.forEach { variant ->
+                        val selected = state.selectedVariantId == variant.id
+                        Button(
+                            onClick = { taskViewModel.selectVariant(variant.id) },
                             modifier = Modifier.fillMaxWidth(),
-                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp)
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (selected) ExamontColor.Primary else MaterialTheme.colorScheme.surfaceVariant,
+                                contentColor = if (selected) Color.White else MaterialTheme.colorScheme.onSurface
+                            )
                         ) {
-                            items(task.variants) { variant ->
-                                Button(
-                                    onClick = { taskViewModel.selectVariant(variant.id) },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                                        containerColor = if (uiState.selectedVariantId == variant.id)
-                                            ExamontColor.PrimaryContainer
-                                            else androidx.compose.material3.MaterialTheme.colorScheme.surface
-                                    )
-                                ) {
-                                    Text(text = variant.text)
-                                }
+                            Text(text = variant.text)
+                        }
+                    }
+
+                    if (state.selectedVariantId != null && state.isCorrect == null) {
+                        Button(
+                            onClick = { taskViewModel.checkAnswer() },
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = !state.isChecking,
+                            colors = ButtonDefaults.buttonColors(containerColor = ExamontColor.Primary)
+                        ) {
+                            if (state.isChecking) {
+                                CircularProgressIndicator(modifier = Modifier.padding(4.dp))
+                            } else {
+                                Text(text = "Проверить")
                             }
                         }
+                    }
 
-                        if (uiState.selectedVariantId != null && uiState.isCorrect == null) {
-                            Button(
-                                onClick = { taskViewModel.checkAnswer() },
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                                enabled = !uiState.isChecking,
-                                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                                    containerColor = ExamontColor.BrandPrimary
-                                )
-                            ) {
-                                if (uiState.isChecking) {
-                                    CircularProgressIndicator(modifier = Modifier.size(20.dp))
-                                } else {
-                                    Text(text = "Проверить")
-                                }
-                            }
+                    if (state.selectedVariantId != null) {
+                        Button(
+                            onClick = { taskViewModel.requestHint() },
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = hint !is HintUiState.Loading,
+                            colors = ButtonDefaults.buttonColors(containerColor = ExamontColor.Secondary)
+                        ) {
+                            Text(
+                                text = if (hint is HintUiState.Loading) "Формирую подсказку…" else "Не понял"
+                            )
                         }
+                    }
 
-                        // Ключевая фича: кнопка «Не понял»
-                        if (uiState.selectedVariantId != null) {
-                            Button(
-                                onClick = { taskViewModel.requestHint() },
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                                enabled = hintState !is HintUiState.Loading
-                            ) {
-                                when (hintState) {
-                                    is HintUiState.Loading -> Text(text = "Формирую подсказку…")
-                                    else -> Text(text = "Не понял")
-                                }
-                            }
-                        }
-
-                        // Подсказка (если есть)
-                        if (hintState is HintUiState.Success) {
-                            Card(
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                                colors = androidx.compose.material3.CardDefaults.cardColors(
-                                    containerColor = ExamontColor.SecondaryContainer
-                                )
-                            ) {
-                                androidx.compose.foundation.layout.Column(
-                                    modifier = Modifier.padding(12.dp)
-                                ) {
-                                    Text(
-                                        text = "Подсказка",
-                                        style = androidx.compose.material3.MaterialTheme.typography.labelLarge,
-                                        color = ExamontColor.Secondary
-                                    )
-                                    Text(
-                                        text = hintState.hint.text,
-                                        style = androidx.compose.material3.MaterialTheme.typography.bodyMedium
-                                    )
-                                    Text(
-                                        text = "Источник подсказки: ${hintState.hint.source}",
-                                        style = androidx.compose.material3.MaterialTheme.typography.caption,
-                                        color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                        }
-
-                        if (hintState is HintUiState.LimitExceeded) {
-                            TextButton(
-                                onClick = { /* открыть экран подписки */ },
-                                modifier = Modifier.padding(horizontal = 16.dp)
-                            ) {
+                    if (hint is HintUiState.Success) {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(containerColor = ExamontColor.SecondaryContainer)
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp)) {
                                 Text(
-                                    text = "Лимит подсказок исчерпан (${hintState.used}/${hintState.limit}). Оформите подписку."
+                                    text = "Подсказка",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = ExamontColor.Secondary
+                                )
+                                Text(
+                                    text = hint.hint.text,
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                                Text(
+                                    text = "Источник: ${hint.hint.source}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
+                    }
 
-                        if (uiState.isCorrect != null) {
-                            Card(
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                                colors = androidx.compose.material3.CardDefaults.cardColors(
-                                    containerColor = if (uiState.isCorrect == true)
-                                        ExamontColor.SuccessContainer
-                                        else ExamontColor.ErrorContainer
+                    if (hint is HintUiState.LimitExceeded) {
+                        TextButton(onClick = { navController.navigate("subscription") }) {
+                            Text(text = "Лимит подсказок исчерпан (${hint.used}/${hint.limit}). Оформить подписку")
+                        }
+                    }
+
+                    if (hint is HintUiState.Error) {
+                        Text(
+                            text = hint.message,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+
+                    if (state.isCorrect != null) {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(
+                                containerColor = if (state.isCorrect == true) ExamontColor.SuccessContainer else ExamontColor.ErrorContainer
+                            )
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp)) {
+                                Text(
+                                    text = if (state.isCorrect == true) "Верно! +${state.xpAwarded} XP" else "Неверно",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = if (state.isCorrect == true) ExamontColor.Success else ExamontColor.Error
                                 )
-                            ) {
-                                androidx.compose.foundation.layout.Column(
-                                    modifier = Modifier.padding(12.dp)
-                                ) {
-                                    Text(
-                                        text = if (uiState.isCorrect == true) "Верно! +${uiState.xpAwarded} XP" else "Неверно",
-                                        style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
-                                        color = if (uiState.isCorrect == true) ExamontColor.Success else ExamontColor.Error
-                                    )
-                                    uiState.explanation?.let {
-                                        Text(
-                                            text = it,
-                                            style = androidx.compose.material3.MaterialTheme.typography.bodyMedium
-                                        )
-                                    }
+                                state.explanation?.let {
+                                    Text(text = it, style = MaterialTheme.typography.bodyMedium)
                                 }
                             }
                         }

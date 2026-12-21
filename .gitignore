@@ -17,6 +17,10 @@ secrets.json
 google-services.json
 *-keystore.properties
 
+# Собранные APK
+dist/
+*.apk
+
 # OS
 .DS_Store
 Thumbs.db

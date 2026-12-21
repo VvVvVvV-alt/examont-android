@@ -1,17 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
-    <!--
-      Certificate pinning для домена бэкенда.
-      Закрепленные PINы подставляются на сервере сборки / через зашифрованный ресурс;
-      здесь — примерная структура, реальные SHA-256 заменить на PINы бэкенда.
-    -->
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
     <domain-config cleartextTrafficPermitted="false">
         <domain includeSubdomains="true">api.examont.invalid</domain>
-        <pin-set expiration="2028-12-31">
-            <!-- pin digest="SHA-256">...</pin -->
-        </pin-set>
         <trust-anchors>
-            <certificates src="system"/>
+            <certificates src="system" />
         </trust-anchors>
     </domain-config>
 </network-security-config>

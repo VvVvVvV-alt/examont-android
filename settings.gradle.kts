@@ -1,10 +1,9 @@
 pluginManagement {
     repositories {
-        gradlePluginPortal()
         google()
         mavenCentral()
+        gradlePluginPortal()
     }
-    includeBuild("gradle") // опционально: локальные плагины
 }
 
 dependencyResolutionManagement {

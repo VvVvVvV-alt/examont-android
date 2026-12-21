@@ -18,8 +18,8 @@ fun SubscriptionScreen() {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center
         ) {
-            Text(text = "Подписка", style = androidx.compose.material3.MaterialTheme.typography.h2)
-            Text(text = "Бесплатные подсказки в день, дальше — подписка.", style = androidx.compose.material3.MaterialTheme.typography.body1)
+            Text(text = "Подписка", style = androidx.compose.material3.MaterialTheme.typography.titleLarge)
+            Text(text = "Бесплатные подсказки в день, дальше — подписка.", style = androidx.compose.material3.MaterialTheme.typography.bodyLarge)
         }
     }
 }

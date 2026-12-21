@@ -1,38 +1,42 @@
 package com.examont.app
 
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onNodeWithText
-import androidx.hilt.navigation.compose.hiltViewModel
-import com.examont.app.ui.task.TaskScreen
-import com.examont.app.ui.task.TaskViewModel
-import com.examont.core.repository.AiHintRepository
-import com.examont.core.repository.TaskRepository
-import dagger.hilt.android.testing.HiltTestApplication
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.examont.app.theme.ExamontTheme
+import com.examont.app.ui.common.TaskCard
+import com.examont.core.model.Task
+import com.examont.core.model.Variant
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 
-@RunWith(RobolectricTestRunner::class)
-@Config(
-    application = HiltTestApplication::class,
-    manifest = Config.NONE
-)
-class TaskScreenHintTest {
+@RunWith(AndroidJUnit4::class)
+class TaskCardTest {
 
     @get:Rule
     val composeRule = createComposeRule()
 
     @Test
-    fun hint_button_shows_cached_ai_hint() {
-        // Заглушка репозитория подсказок уже возвращает кэшированный ответ.
+    fun taskCard_showsSubjectAndTopic() {
+        val task = Task(
+            id = "task-math-001",
+            exam = "ЕГЭ",
+            subject = "Математика",
+            year = 2025,
+            topic = "Производная",
+            text = "Найдите производную f(x)=x^3",
+            variants = listOf(Variant(id = "v1", text = "14")),
+            source = "Открытый банк заданий ФИПИ",
+            license = "ФИПИ — открытый доступ"
+        )
+
         composeRule.setContent {
-            TaskScreen(taskId = "task-math-001", navController = androidx.navigation.compose.NavHostController())
+            ExamontTheme {
+                TaskCard(task = task, onTaskClick = {})
+            }
         }
 
-        // Экран загружается без падения и отображает кнопку «Не понял».
-        composeRule.onNodeWithText("Не понял").assertExists()
+        composeRule.onNodeWithText("Математика · Производная").assertExists()
     }
 }

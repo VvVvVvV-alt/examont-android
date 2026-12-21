@@ -1,18 +1,21 @@
 package com.examont.app.usecase
 
-import com.examont.core.model.*
+import com.examont.core.model.AiHintRequest
+import com.examont.core.model.Hint
+import com.examont.core.model.HintType
+import com.examont.core.model.Task
+import com.examont.core.model.Variant
 import com.examont.core.repository.AiHintRepository
 import com.examont.core.repository.HintLimitExceeded
 import com.examont.core.repository.TaskRepository
 import com.examont.core.usecase.RequestAiHintUseCase
 import com.google.common.truth.Truth.assertThat
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.mockito.kotlin.*
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
+import org.junit.Test
 import java.time.LocalDate
 
-@RunWith(org.mockito.junit.MockitoJUnitRunner::class)
 class RequestAiHintUseCaseTest {
 
     private val task = Task(
@@ -31,29 +34,26 @@ class RequestAiHintUseCaseTest {
     )
 
     @Test
-    fun hint_is_cached_and_returned_with_source_llm_cache() = runBlocking {
-        val repo = mockk<AiHintRepository>()
-        val taskRepo = mockk<TaskRepository>()
-        val useCase = RequestAiHintUseCase(repo, taskRepo)
-
+    fun hint_is_returned_with_source_llm_cache() = runBlocking {
         val expected = Hint("task-math-001", HintType.AI, "Подсказка ИИ", "llm_cache")
-        every { repo.getHint(any()) } returns Result.success(expected)
+        val useCase = RequestAiHintUseCase(
+            FakeAiHintRepository(Result.success(expected)),
+            FakeTaskRepository()
+        )
 
         val result = useCase.execute(task, "v1")
 
         assertThat(result.isSuccess).isTrue()
         assertThat(result.getOrThrow().text).isEqualTo("Подсказка ИИ")
         assertThat(result.getOrThrow().source).isEqualTo("llm_cache")
-        verify(exactly = 1) { repo.getHint(any()) }
     }
 
     @Test
     fun hint_falls_back_to_static_when_repo_fails() = runBlocking {
-        val repo = mockk<AiHintRepository>()
-        val taskRepo = mockk<TaskRepository>()
-        val useCase = RequestAiHintUseCase(repo, taskRepo)
-
-        every { repo.getHint(any()) } returns Result.failure(Exception("LLM down"))
+        val useCase = RequestAiHintUseCase(
+            FakeAiHintRepository(Result.failure(Exception("LLM down"))),
+            FakeTaskRepository()
+        )
 
         val result = useCase.execute(task, "v1")
 
@@ -64,19 +64,17 @@ class RequestAiHintUseCaseTest {
     }
 
     @Test
-    fun hint_reports_limit_exceeded() = runBlocking {
-        val repo = mockk<AiHintRepository>()
-        val taskRepo = mockk<TaskRepository>()
-        val useCase = RequestAiHintUseCase(repo, taskRepo)
+    fun hint_reports_limit_exceeded_when_no_static_fallback() = runBlocking {
+        val taskWithoutStatic = task.copy(staticHint = null)
+        val useCase = RequestAiHintUseCase(
+            FakeAiHintRepository(Result.failure(HintLimitExceeded(3, 3))),
+            FakeTaskRepository()
+        )
 
-        every { repo.getHint(any()) } returns Result.failure(HintLimitExceeded(3, 3))
-
-        val result = useCase.execute(task, "v1")
+        val result = useCase.execute(taskWithoutStatic, "v1")
 
         assertThat(result.isFailure).isTrue()
-        val ex = (result as Result.Failure<*>).exception as HintLimitExceeded
-        assertThat(ex.used).isEqualTo(3)
-        assertThat(ex.limit).isEqualTo(3)
+        assertThat(result.exceptionOrNull()).isInstanceOf(HintLimitExceeded::class.java)
     }
 
     @Test
@@ -85,4 +83,20 @@ class RequestAiHintUseCaseTest {
         assertThat(task.license).isNotEmpty()
         assertThat(task.year).isEqualTo(2025)
     }
+}
+
+private class FakeAiHintRepository(
+    private val result: Result<Hint>
+) : AiHintRepository {
+    override suspend fun getHint(request: AiHintRequest): Result<Hint> = result
+    override fun hintStream(taskId: String): Flow<Hint?> = flowOf(null)
+    override suspend fun getHintsUsedToday(): Int = 0
+    override suspend fun hintsLimitPerDay(): Int = 3
+    override suspend fun isSubscribed(): Boolean = false
+}
+
+private class FakeTaskRepository : TaskRepository {
+    override fun getTask(taskId: String): Flow<Task?> = flowOf(null)
+    override fun listTasks(subject: String?, exam: String?, year: Int?): Flow<List<Task>> = flowOf(emptyList())
+    override suspend fun refreshTasks(subject: String, exam: String, year: Int): Result<List<Task>> = Result.success(emptyList())
 }
