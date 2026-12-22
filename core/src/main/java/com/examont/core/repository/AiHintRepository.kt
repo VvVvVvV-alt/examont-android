@@ -1,5 +1,6 @@
 package com.examont.core.repository
 
+import com.examont.core.content.DemoContent
 import com.examont.core.model.*
 import kotlinx.coroutines.flow.Flow
 
@@ -75,15 +76,15 @@ class AiHintRepositoryStub : AiHintRepository {
     override suspend fun isSubscribed(): Boolean = subscribed
 
     private fun buildAiHint(request: AiHintRequest): String {
-        return when (request.taskId) {
-            "task-math-001" ->
-                "Примените правило производной степени: производная x^n — это n·x^(n−1). " +
+        if (request.taskId == "task-math-001") {
+            return "Примените правило производной степени: производная x^n — это n·x^(n−1). " +
                 "Для x^3 производная будет 3x^2, а для 2x — константа 2. " +
                 "Подставьте x = 2 в полученное выражение и вычислите результат."
-            else ->
-                "Внимательно прочитайте условие задания и определите, какая формула или regla применима. " +
-                "Выполните шаг за шагом, проверяя промежуточные вычисления. " +
-                "Сравните результат с вариантами ответа."
         }
+        val staticHint = DemoContent.tasksById[request.taskId]?.staticHint
+        return staticHint
+            ?: "Внимательно прочитайте условие задания и определите, какое правило или формула применимы. " +
+            "Выполните шаг за шагом, проверяя промежуточные вычисления. " +
+            "Сравните результат с вариантами ответа."
     }
 }

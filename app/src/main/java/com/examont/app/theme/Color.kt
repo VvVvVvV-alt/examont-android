@@ -15,6 +15,7 @@ object ExamontColor {
     val Secondary = Color(0xFFF6A700)    // оранжевый-акцент маскота Бобрсвета
     val SecondaryContainer = Color(0xFFFFEFD2)
     val OnSecondary = Color(0xFF3A2700)
+    val SecondaryDark = Color(0xFF9A6400) // оранжевый для текста на светлом фоне
 
     val Background = Color(0xFFFCFAFF)
     val OnBackground = Color(0xFF1E1B2B)

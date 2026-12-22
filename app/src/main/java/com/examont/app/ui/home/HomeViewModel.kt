@@ -1,49 +1,49 @@
 package com.examont.app.ui.home
 
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
-import com.examont.core.model.Task
-import com.examont.core.repository.TaskRepository
+import com.examont.app.data.GameRepository
+import com.examont.core.game.GameProgress
+import com.examont.core.model.TaskCollection
+import com.examont.core.repository.CollectionRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
 class HomeViewModel @Inject constructor(
-    private val taskRepository: TaskRepository
+    private val gameRepository: GameRepository,
+    collectionRepository: CollectionRepository
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow<HomeUiState>(HomeUiState.Loading)
-    val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
+    val progress: StateFlow<GameProgress> = gameRepository.progress
+    val collections: List<TaskCollection> = collectionRepository.listCollections()
 
-    init {
-        loadTasks()
-    }
+    private val _message = MutableStateFlow<String?>(null)
+    val message: StateFlow<String?> = _message.asStateFlow()
 
-    fun loadTasks(subject: String = "Математика") {
-        viewModelScope.launch {
-            _uiState.value = HomeUiState.Loading
-            runCatching {
-                taskRepository.listTasks(subject, "ЕГЭ", 2025).first().firstOrNull()
-            }.onSuccess { task ->
-                _uiState.value = if (task != null) {
-                    HomeUiState.Success(task)
-                } else {
-                    HomeUiState.Error("Заданий пока нет")
-                }
-            }.onFailure { error ->
-                _uiState.value = HomeUiState.Error(error.message ?: "Не удалось загрузить задания")
-            }
+    fun refresh() = gameRepository.refresh()
+
+    fun claimDailyBonus() {
+        val outcome = gameRepository.claimDailyBonus()
+        _message.value = if (outcome.granted) {
+            "Бонус получен: +${outcome.xp} XP и пропуск в сборник!"
+        } else {
+            "Бонус уже получен сегодня — возвращайтесь завтра"
         }
     }
-}
 
-sealed class HomeUiState {
-    object Loading : HomeUiState()
-    data class Success(val task: Task) : HomeUiState()
-    data class Error(val message: String) : HomeUiState()
+    fun grantAdReward() {
+        val outcome = gameRepository.watchAd()
+        _message.value = if (outcome.granted) {
+            "Начислено +${outcome.tasks} заданий! Рекламы осталось сегодня: ${outcome.adsLeftToday}"
+        } else {
+            "Лимит рекламы на сегодня исчерпан"
+        }
+    }
+
+    fun consumeMessage() {
+        _message.value = null
+    }
 }

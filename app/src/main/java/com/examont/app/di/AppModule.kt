@@ -2,6 +2,8 @@ package com.examont.app.di
 
 import com.examont.core.repository.AiHintRepository
 import com.examont.core.repository.AiHintRepositoryStub
+import com.examont.core.repository.CollectionRepository
+import com.examont.core.repository.CollectionRepositoryStub
 import com.examont.core.repository.TaskRepository
 import com.examont.core.repository.TaskRepositoryStub
 import com.examont.core.usecase.RequestAiHintUseCase
@@ -23,6 +25,10 @@ object AppModule {
     @Provides
     @Singleton
     fun provideTaskRepository(): TaskRepository = TaskRepositoryStub()
+
+    @Provides
+    @Singleton
+    fun provideCollectionRepository(): CollectionRepository = CollectionRepositoryStub()
 
     @Provides
     @Singleton

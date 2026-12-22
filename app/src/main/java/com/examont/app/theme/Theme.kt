@@ -1,35 +1,36 @@
 package com.examont.app.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 
-private val DarkColorScheme = darkColorScheme(
+// Бренд «Экзамент» использует светлую кремовую тему на всех устройствах,
+// чтобы палитра и контраст текста выглядели одинаково.
+private val ExamontColorScheme = lightColorScheme(
     primary = ExamontColor.Primary,
+    onPrimary = ExamontColor.OnPrimary,
+    primaryContainer = ExamontColor.PrimaryContainer,
     secondary = ExamontColor.Secondary,
+    onSecondary = ExamontColor.OnSecondary,
+    secondaryContainer = ExamontColor.SecondaryContainer,
     background = ExamontColor.Background,
+    onBackground = ExamontColor.OnBackground,
     surface = ExamontColor.Surface,
-    error = ExamontColor.Error
-)
-
-private val LightColorScheme = lightColorScheme(
-    primary = ExamontColor.Primary,
-    secondary = ExamontColor.Secondary,
-    background = ExamontColor.Background,
-    surface = ExamontColor.Surface,
-    error = ExamontColor.Error
+    onSurface = ExamontColor.OnSurface,
+    surfaceVariant = ExamontColor.SurfaceVariant,
+    onSurfaceVariant = ExamontColor.OnSurfaceVariant,
+    error = ExamontColor.Error,
+    onError = ExamontColor.OnError,
+    errorContainer = ExamontColor.ErrorContainer
 )
 
 @Composable
 fun ExamontTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    darkTheme: Boolean = false,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
     MaterialTheme(
-        colorScheme = colorScheme,
+        colorScheme = ExamontColorScheme,
         typography = ExamontTypography,
         content = content
     )

@@ -18,8 +18,9 @@ data class Task(
     val text: String,
     val imageUrl: String? = null,
     val variants: List<Variant> = emptyList(),
-    val correctVariantId: String? = null, // сервер хранит ключ ответа; клиент не доверяется
-    val staticHint: String? = null, // статическая подсказка на случай und LLM
+    val correctVariantId: String? = null, // в продакшене ключ ответа хранится на сервере; в демо-контенте используется локально
+    val staticHint: String? = null, // статическая подсказка на случай недоступности LLM
+    val explanation: String? = null, // разбор ответа (показывается после проверки)
     val source: String, // «Открытый банк заданий ФИПИ» / «Демоверсия» / «Авторский договор» и т.п.
     val license: String, // «ФИПИ (открытый доступ)» / «CC-BY» / «Договор с автором» и т.п.
     val createdAt: LocalDate = LocalDate.now(),

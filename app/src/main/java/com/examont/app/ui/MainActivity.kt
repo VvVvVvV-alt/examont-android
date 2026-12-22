@@ -8,6 +8,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.examont.app.theme.ExamontTheme
+import com.examont.app.ui.collection.CollectionScreen
 import com.examont.app.ui.home.HomeScreen
 import com.examont.app.ui.onboarding.OnboardingScreen
 import com.examont.app.ui.profile.ProfileScreen
@@ -20,22 +21,38 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val prefs = getSharedPreferences("examont_ui", MODE_PRIVATE)
+        val startDestination = if (prefs.getBoolean(KEY_ONBOARDING_DONE, false)) "home" else "onboarding"
+
         setContent {
             ExamontTheme {
-                ExamontApp()
+                ExamontApp(
+                    startDestination = startDestination,
+                    onOnboardingDone = {
+                        prefs.edit().putBoolean(KEY_ONBOARDING_DONE, true).apply()
+                    }
+                )
             }
         }
+    }
+
+    companion object {
+        private const val KEY_ONBOARDING_DONE = "onboarding_done"
     }
 }
 
 @Composable
-fun ExamontApp() {
+fun ExamontApp(
+    startDestination: String = "onboarding",
+    onOnboardingDone: () -> Unit = {}
+) {
     val navController = rememberNavController()
 
-    NavHost(navController = navController, startDestination = "onboarding") {
+    NavHost(navController = navController, startDestination = startDestination) {
         composable("onboarding") {
             OnboardingScreen(
                 onFinish = {
+                    onOnboardingDone()
                     navController.navigate("home") {
                         popUpTo("onboarding") { inclusive = true }
                     }
@@ -43,13 +60,31 @@ fun ExamontApp() {
             )
         }
         composable("home") {
-            HomeScreen(onOpenTask = { taskId -> navController.navigate("task/$taskId") })
+            HomeScreen(
+                onOpenCollection = { collectionId -> navController.navigate("collection/$collectionId") },
+                onOpenProfile = { navController.navigate("profile") },
+                onOpenSubscription = { navController.navigate("subscription") }
+            )
         }
+        composable("collection/{collectionId}") { entry ->
+            val collectionId = entry.arguments?.getString("collectionId").orEmpty()
+            CollectionScreen(
+                collectionId = collectionId,
+                onBack = { navController.popBackStack() },
+                onOpenSubscription = { navController.navigate("subscription") },
+                onGoHome = { navController.popBackStack("home", inclusive = false) }
+            )
+        }
+        // Старый маршрут одного задания оставлен для обратной совместимости.
         composable("task/{taskId}") { entry ->
             val taskId = entry.arguments?.getString("taskId").orEmpty()
             TaskScreen(taskId = taskId, navController = navController)
         }
-        composable("profile") { ProfileScreen() }
-        composable("subscription") { SubscriptionScreen() }
+        composable("profile") {
+            ProfileScreen(onBack = { navController.popBackStack() })
+        }
+        composable("subscription") {
+            SubscriptionScreen(onBack = { navController.popBackStack() })
+        }
     }
 }
