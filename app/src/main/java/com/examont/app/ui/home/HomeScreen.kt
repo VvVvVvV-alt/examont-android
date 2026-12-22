@@ -99,6 +99,14 @@ fun HomeScreen(
             item { HomeHeader(onOpenProfile = onOpenProfile) }
             item { StatsRow(progress = progress) }
             item { DailyGoalCard(progress = progress) }
+            if (progress.mistakeTaskIds.isNotEmpty()) {
+                item {
+                    MistakesCard(
+                        count = progress.mistakeTaskIds.size,
+                        onClick = onOpenProfile
+                    )
+                }
+            }
             item { DailyLimitCard(progress = progress) }
             item {
                 DailyBonusCard(
@@ -253,6 +261,41 @@ private fun DailyGoalCard(progress: GameProgress) {
                 },
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun MistakesCard(count: Int, onClick: () -> Unit) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
+        colors = CardDefaults.cardColors(containerColor = ExamontColor.ErrorContainer)
+    ) {
+        Row(
+            modifier = Modifier.padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(text = "🔁", fontSize = 24.sp)
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Разбор ошибок · $count",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = ExamontColor.Error
+                )
+                Text(
+                    text = "Повторите задания, где ошиблись, — с правильным ответом и объяснением",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Text(
+                text = "→",
+                style = MaterialTheme.typography.titleLarge,
+                color = ExamontColor.Error
             )
         }
     }

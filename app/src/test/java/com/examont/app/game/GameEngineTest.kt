@@ -189,6 +189,27 @@ class GameEngineTest {
     }
 
     @Test
+    fun wrongAnswerAddsTaskToMistakeReview_andCorrectAnswerRemovesIt() {
+        var p = GameEngine.answer(GameProgress(), day1, "c1", 60, false, "t1")!!.progress
+        assertThat(p.mistakeTaskIds).containsExactly("t1")
+
+        // Повторная ошибка в том же задании не дублирует запись.
+        p = GameEngine.answer(p, day1, "c1", 60, false, "t1")!!.progress
+        assertThat(p.mistakeTaskIds).containsExactly("t1")
+
+        p = GameEngine.answer(p, day1, "c1", 60, false, "t2")!!.progress
+        assertThat(p.mistakeTaskIds).containsExactly("t1", "t2").inOrder()
+
+        // Верный ответ убирает задание из разбора.
+        p = GameEngine.answer(p, day1, "c1", 60, true, "t1")!!.progress
+        assertThat(p.mistakeTaskIds).containsExactly("t2")
+
+        // Без taskId (старые вызовы) разбор ошибок не меняется.
+        val withoutTask = GameEngine.answer(p, day1, "c1", 60, true)!!.progress
+        assertThat(withoutTask.mistakeTaskIds).containsExactly("t2")
+    }
+
+    @Test
     fun adPackSizeIsAlwaysWithinRange() {
         for (total in 0..50) {
             for (offset in 0..30) {

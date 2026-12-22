@@ -41,15 +41,26 @@ class GameRepository @Inject constructor(
         return outcome
     }
 
-    fun answer(collectionId: String, collectionSize: Int, isCorrect: Boolean): AnswerOutcome? {
+    fun answer(
+        collectionId: String,
+        collectionSize: Int,
+        isCorrect: Boolean,
+        taskId: String? = null
+    ): AnswerOutcome? {
         val outcome = GameEngine.answer(
             progress = store.state.value,
             today = LocalDate.now(),
             collectionId = collectionId,
             collectionSize = collectionSize,
-            isCorrect = isCorrect
+            isCorrect = isCorrect,
+            taskId = taskId
         )
         if (outcome != null) store.set(outcome.progress)
         return outcome
+    }
+
+    /** Полный сброс прогресса (для настроек профиля). */
+    fun reset() {
+        store.set(GameProgress())
     }
 }

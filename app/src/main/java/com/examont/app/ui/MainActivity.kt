@@ -81,7 +81,10 @@ fun ExamontApp(
             TaskScreen(taskId = taskId, navController = navController)
         }
         composable("profile") {
-            ProfileScreen(onBack = { navController.popBackStack() })
+            ProfileScreen(
+                onBack = { navController.popBackStack() },
+                onOpenCollection = { collectionId -> navController.navigate("collection/$collectionId") }
+            )
         }
         composable("subscription") {
             SubscriptionScreen(onBack = { navController.popBackStack() })

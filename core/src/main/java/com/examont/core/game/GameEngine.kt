@@ -57,6 +57,8 @@ data class GameProgress(
     val totalSolved: Int = 0,
     val totalCorrect: Int = 0,
     val adsWatchedTotal: Int = 0,
+    /** Задания, в которых пользователь ошибся и ещё не повторил их верно. */
+    val mistakeTaskIds: List<String> = emptyList(),
     val daily: DailyState = DailyState(),
     val collections: Map<String, CollectionProgress> = emptyMap()
 ) {
@@ -200,7 +202,8 @@ object GameEngine {
         today: LocalDate,
         collectionId: String,
         collectionSize: Int,
-        isCorrect: Boolean
+        isCorrect: Boolean,
+        taskId: String? = null
     ): AnswerOutcome? {
         val p = normalize(progress, today)
         val access = accessFor(p, collectionId)
@@ -261,6 +264,14 @@ object GameEngine {
             streak = if (last != null && last == today.minusDays(1)) p.streak + 1 else 1
         }
 
+        // Разбор ошибок: неверный ответ добавляет задание в список, верный — убирает.
+        val mistakes = when {
+            taskId == null -> p.mistakeTaskIds
+            isCorrect -> p.mistakeTaskIds - taskId
+            taskId in p.mistakeTaskIds -> p.mistakeTaskIds
+            else -> p.mistakeTaskIds + taskId
+        }
+
         val totalXp = baseXp + comboBonus + completionBonus + goalBonus
         val updated = p.copy(
             xp = p.xp + totalXp,
@@ -270,6 +281,7 @@ object GameEngine {
             combo = newCombo,
             totalSolved = p.totalSolved + 1,
             totalCorrect = p.totalCorrect + if (isCorrect) 1 else 0,
+            mistakeTaskIds = mistakes,
             daily = daily,
             collections = p.collections + (collectionId to newCp)
         )

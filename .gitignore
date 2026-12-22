@@ -20,6 +20,8 @@ google-services.json
 # Собранные APK
 dist/
 *.apk
+# APK для скачивания с GitHub (releases/ коммитится)
+!releases/*.apk
 
 # OS
 .DS_Store

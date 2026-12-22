@@ -74,7 +74,7 @@ class CollectionViewModel @Inject constructor(
         val task = collection.tasks.getOrNull(s.currentIndex) ?: return
 
         val isCorrect = variantId == task.correctVariantId
-        val outcome = gameRepository.answer(collection.id, collection.size, isCorrect)
+        val outcome = gameRepository.answer(collection.id, collection.size, isCorrect, task.id)
         if (outcome == null) {
             _message.value = "Лимит на сегодня исчерпан: посмотрите рекламу или заберите бонус"
             return
