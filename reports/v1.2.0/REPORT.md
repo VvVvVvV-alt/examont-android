@@ -2,7 +2,7 @@
 
 **Дата:** 22 декабря 2026
 **Версия:** 1.2.0 (versionCode 3), пакет `com.examont.app`
-**APK:** [`releases/examont-1.2.0-debug.apk`](../../releases/examont-1.2.0-debug.apk) (10,9 МБ)
+**APK:** [`releases/examont-1.2.0-debug.apk`](../../releases/examont-1.2.0-debug.apk) (11 009 623 байт ≈ 10,5 МБ)
 **Скриншоты:** папка [`screenshots/`](screenshots/) (23 реальных снимка с эмулятора Android 37)
 
 ---
@@ -107,7 +107,7 @@
 
 ## 4. Проверка
 
-- **Сборка:** `.\gradlew.bat :app:assembleDebug` — `BUILD SUCCESSFUL`, APK 10 931 744 байт.
+- **Сборка:** `.\gradlew.bat :app:assembleDebug` — `BUILD SUCCESSFUL`, APK 11 009 623 байт.
 - **Юнит-тесты:** 24/24 (запуск из ASCII-копии пути):
   - `GameEngineTest` — 12 (в т.ч. новый тест `wrongAnswerAddsTaskToMistakeReview_andCorrectAnswerRemovesIt`);
   - `ContentTest` — 3 (4 сборника по 62–65 заданий, 255 уникальных заданий, 4 уникальных варианта, валидный правильный ответ, `source`/`license`/`year`, объяснения и подсказки);
