@@ -26,6 +26,8 @@ object GameRules {
     const val WRONG_XP = 2
     const val AD_XP = 3
     const val XP_PER_LEVEL = 100
+    const val BLITZ_QUESTIONS = 10
+    const val BLITZ_SECONDS = 15
 }
 
 data class DailyState(
@@ -59,6 +61,12 @@ data class GameProgress(
     val adsWatchedTotal: Int = 0,
     /** Задания, в которых пользователь ошибся и ещё не повторил их верно. */
     val mistakeTaskIds: List<String> = emptyList(),
+    /** Лучший результат блиц-опроса (верных из [GameRules.BLITZ_QUESTIONS]). */
+    val bestBlitzScore: Int = 0,
+    /** Сколько раз запускался блиц-опрос. */
+    val blitzRuns: Int = 0,
+    /** Сколько случайных заданий решено в режиме «Случайное задание». */
+    val randomSolved: Int = 0,
     val daily: DailyState = DailyState(),
     val collections: Map<String, CollectionProgress> = emptyMap()
 ) {
@@ -115,6 +123,19 @@ data class AnswerOutcome(
     val newLevel: Int,
     val bonusTasksLeft: Int,
     val freeCollectionsLeft: Int
+)
+
+/** Итог ответа в свободных режимах («Случайное задание», «Блиц-опрос»). */
+data class PracticeOutcome(
+    val progress: GameProgress,
+    val isCorrect: Boolean,
+    val baseXp: Int,
+    val comboBonus: Int,
+    val goalBonus: Int,
+    val totalXp: Int,
+    val combo: Int,
+    val levelUp: Boolean,
+    val newLevel: Int
 )
 
 object GameEngine {
@@ -303,4 +324,81 @@ object GameEngine {
             freeCollectionsLeft = GameRules.FREE_COLLECTIONS_PER_DAY - daily.freeCollectionsUsed
         )
     }
+
+    /**
+     * Ответ в свободном режиме: «Случайное задание» или «Блиц-опрос».
+     * Не расходует дневные лимиты сборников и не двигает прогресс сборника,
+     * но начисляет XP, влияет на серию, цель дня, статистику и разбор ошибок.
+     */
+    fun practiceAnswer(
+        progress: GameProgress,
+        today: LocalDate,
+        isCorrect: Boolean,
+        taskId: String? = null,
+        countRandom: Boolean = false
+    ): PracticeOutcome {
+        val p = normalize(progress, today)
+        val newCombo = if (isCorrect) p.combo + 1 else 0
+        val baseXp = if (isCorrect) GameRules.CORRECT_XP else GameRules.WRONG_XP
+        val comboBonus = if (isCorrect) minOf(maxOf(newCombo - 1, 0) * 2, 10) else 0
+
+        val tasksSolvedToday = p.daily.tasksSolvedToday + 1
+        val goalBonus = if (!p.daily.dailyGoalRewarded && tasksSolvedToday >= GameRules.DAILY_GOAL_TASKS) {
+            GameRules.DAILY_GOAL_BONUS_XP
+        } else {
+            0
+        }
+        val daily = p.daily.copy(
+            tasksSolvedToday = tasksSolvedToday,
+            correctToday = p.daily.correctToday + if (isCorrect) 1 else 0,
+            dailyGoalRewarded = p.daily.dailyGoalRewarded || goalBonus > 0
+        )
+
+        val todayStr = today.toString()
+        var streak = p.streak
+        if (p.lastActiveDate != todayStr) {
+            val last = p.lastActiveDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+            streak = if (last != null && last == today.minusDays(1)) p.streak + 1 else 1
+        }
+
+        val mistakes = when {
+            taskId == null -> p.mistakeTaskIds
+            isCorrect -> p.mistakeTaskIds - taskId
+            taskId in p.mistakeTaskIds -> p.mistakeTaskIds
+            else -> p.mistakeTaskIds + taskId
+        }
+
+        val totalXp = baseXp + comboBonus + goalBonus
+        val updated = p.copy(
+            xp = p.xp + totalXp,
+            streak = streak,
+            bestStreak = maxOf(p.bestStreak, streak),
+            lastActiveDate = todayStr,
+            combo = newCombo,
+            totalSolved = p.totalSolved + 1,
+            totalCorrect = p.totalCorrect + if (isCorrect) 1 else 0,
+            mistakeTaskIds = mistakes,
+            randomSolved = if (countRandom) p.randomSolved + 1 else p.randomSolved,
+            daily = daily
+        )
+
+        return PracticeOutcome(
+            progress = updated,
+            isCorrect = isCorrect,
+            baseXp = baseXp,
+            comboBonus = comboBonus,
+            goalBonus = goalBonus,
+            totalXp = totalXp,
+            combo = newCombo,
+            levelUp = updated.level > p.level,
+            newLevel = updated.level
+        )
+    }
+
+    /** Фиксирует результат блиц-опроса (лучший счёт и число запусков). */
+    fun recordBlitz(progress: GameProgress, correct: Int, total: Int = GameRules.BLITZ_QUESTIONS): GameProgress =
+        progress.copy(
+            blitzRuns = progress.blitzRuns + 1,
+            bestBlitzScore = maxOf(progress.bestBlitzScore, correct.coerceIn(0, total))
+        )
 }

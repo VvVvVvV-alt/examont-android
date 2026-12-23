@@ -11,8 +11,9 @@ import com.examont.app.theme.ExamontTheme
 import com.examont.app.ui.collection.CollectionScreen
 import com.examont.app.ui.home.HomeScreen
 import com.examont.app.ui.onboarding.OnboardingScreen
+import com.examont.app.ui.practice.BlitzScreen
+import com.examont.app.ui.practice.RandomTaskScreen
 import com.examont.app.ui.profile.ProfileScreen
-import com.examont.app.ui.subscription.SubscriptionScreen
 import com.examont.app.ui.task.TaskScreen
 import dagger.hilt.android.AndroidEntryPoint
 
@@ -63,15 +64,21 @@ fun ExamontApp(
             HomeScreen(
                 onOpenCollection = { collectionId -> navController.navigate("collection/$collectionId") },
                 onOpenProfile = { navController.navigate("profile") },
-                onOpenSubscription = { navController.navigate("subscription") }
+                onOpenRandom = { navController.navigate("random") },
+                onOpenBlitz = { navController.navigate("blitz") }
             )
+        }
+        composable("random") {
+            RandomTaskScreen(onBack = { navController.popBackStack() })
+        }
+        composable("blitz") {
+            BlitzScreen(onBack = { navController.popBackStack() })
         }
         composable("collection/{collectionId}") { entry ->
             val collectionId = entry.arguments?.getString("collectionId").orEmpty()
             CollectionScreen(
                 collectionId = collectionId,
                 onBack = { navController.popBackStack() },
-                onOpenSubscription = { navController.navigate("subscription") },
                 onGoHome = { navController.popBackStack("home", inclusive = false) }
             )
         }
@@ -85,9 +92,6 @@ fun ExamontApp(
                 onBack = { navController.popBackStack() },
                 onOpenCollection = { collectionId -> navController.navigate("collection/$collectionId") }
             )
-        }
-        composable("subscription") {
-            SubscriptionScreen(onBack = { navController.popBackStack() })
         }
     }
 }

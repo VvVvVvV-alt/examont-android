@@ -173,9 +173,11 @@ fun TaskScreen(
                     }
 
                     if (hint is HintUiState.LimitExceeded) {
-                        TextButton(onClick = { navController.navigate("subscription") }) {
-                            Text(text = "Лимит подсказок исчерпан (${hint.used}/${hint.limit}). Оформить подписку")
-                        }
+                        Text(
+                            text = "Лимит подсказок исчерпан (${hint.used}/${hint.limit}). Подсказки обновятся завтра.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.error
+                        )
                     }
 
                     if (hint is HintUiState.Error) {

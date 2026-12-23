@@ -1,9 +1,22 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.kapt")
     id("com.google.dagger.hilt.android")
 }
+
+// Реклама (Яндекс Рекламная сеть, Yandex Mobile Ads SDK).
+// ID рекламного блока можно положить в local.properties (не коммитится):
+//   examont.yanRewardedUnitId=R-M-0000000-0
+// Если не задан — используется официальный демо-блок Яндекса для rewarded-рекламы.
+val localProps = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+val yanRewardedUnitId: String =
+    (localProps.getProperty("examont.yanRewardedUnitId") ?: "demo-rewarded-yandex").trim()
 
 android {
     namespace = "com.examont.app"
@@ -13,10 +26,11 @@ android {
         applicationId = "com.examont.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 3
-        versionName = "1.2.0"
+        versionCode = 6
+        versionName = "1.3.2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
+        buildConfigField("String", "YAN_REWARDED_UNIT_ID", "\"$yanRewardedUnitId\"")
     }
 
     buildTypes {
@@ -46,6 +60,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     composeOptions {
@@ -81,6 +96,12 @@ dependencies {
     implementation("com.squareup.retrofit2:retrofit:2.11.0")
     implementation("com.squareup.retrofit2:converter-gson:2.11.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+
+    // Реальная rewarded-реклама: Yandex Mobile Ads SDK (Рекламная сеть Яндекса).
+    implementation("com.yandex.android:mobileads:8.8.1")
+    // Ежедневные напоминания и уведомления
+    implementation("androidx.work:work-runtime-ktx:2.9.0")
+    implementation("androidx.core:core-ktx:1.13.1")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")

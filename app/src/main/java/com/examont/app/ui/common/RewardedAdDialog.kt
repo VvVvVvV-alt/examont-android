@@ -46,8 +46,8 @@ import kotlin.math.ceil
  * в продакшене — баннер спонсора, таймер, прогресс-бар и награда после просмотра.
  *
  * Спонсор «Онлайн-школа «Сфера» — вымышленный, как и весь демо-контент.
- * В продакшене этот диалог заменяется реальным rewarded-видео AdMob / Яндекс.Рекламы
- * (см. README, раздел «Реклама: демо сейчас, AdMob потом»).
+ * В продакшене этот диалог заменяется реальным rewarded-видео Рекламной сети Яндекса
+ * (Yandex Mobile Ads SDK; см. README, раздел про рекламу).
  */
 @Composable
 fun RewardedAdDialog(
@@ -249,7 +249,7 @@ fun RewardedAdDialog(
                         Text(text = "Закрыть без награды")
                     }
                     Text(
-                        text = "AdMob · Яндекс",
+                        text = "Демо-макет · Яндекс РСЯ",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,

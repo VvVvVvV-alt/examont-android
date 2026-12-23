@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Экзамент</string>
+    <string name="app_name">БобрТест</string>
     <string name="hello_bobrsvet">Привет, я Бобрсвет — твой помощник к ЕГЭ и ОГЭ.</string>
 
     <!-- Onboarding -->
@@ -27,7 +27,8 @@
     <string name="task_submit">Проверить</string>
     <string name="task_hint_button">Не понял</string>
     <string name="task_hint_loading">Формирую подсказку…</string>
-    <string name="task_hint_limit">Подсказки на сегодня закончились. Оформите подписку.</string>
+    <string name="task_hint_limit">Подсказки на сегодня закончились. Посмотрите рекламу за подсказку.</string>
+    <string name="bonus_every_4h">Бонус каждые 4 часа</string>
     <string name="task_hint_fallback">Статическая подсказка недоступна для этого задания.</string>
     <string name="task_correct">Верно!</string>
     <string name="task_incorrect">Неверно</string>
@@ -39,7 +40,6 @@
     <!-- Navigation / bottom -->
     <string name="nav_home">Главная</string>
     <string name="nav_profile">Профиль</string>
-    <string name="nav_store">Подписка</string>
 
     <!-- Errors -->
     <string name="err_no_internet">Нет соединения с интернетом</string>

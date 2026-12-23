@@ -219,4 +219,64 @@ class GameEngineTest {
             }
         }
     }
+
+    @Test
+    fun practiceAnswerDoesNotConsumeLimits_andTracksMistakesAndRandom() {
+        val p = GameProgress()
+        val wrong = GameEngine.practiceAnswer(p, day1, isCorrect = false, taskId = "t1", countRandom = true)
+        assertThat(wrong.isCorrect).isFalse()
+        assertThat(wrong.baseXp).isEqualTo(GameRules.WRONG_XP)
+        assertThat(wrong.progress.mistakeTaskIds).containsExactly("t1")
+        assertThat(wrong.progress.daily.freeCollectionsUsed).isEqualTo(0)
+        assertThat(wrong.progress.daily.tasksSolvedToday).isEqualTo(1)
+        assertThat(wrong.progress.collections).isEmpty()
+        assertThat(wrong.progress.randomSolved).isEqualTo(1)
+        assertThat(wrong.progress.streak).isEqualTo(1)
+
+        val correct = GameEngine.practiceAnswer(wrong.progress, day1, isCorrect = true, taskId = "t1")
+        assertThat(correct.isCorrect).isTrue()
+        assertThat(correct.baseXp).isEqualTo(GameRules.CORRECT_XP)
+        assertThat(correct.progress.mistakeTaskIds).isEmpty()
+        assertThat(correct.progress.randomSolved).isEqualTo(1)
+        assertThat(correct.progress.daily.freeCollectionsUsed).isEqualTo(0)
+        assertThat(correct.progress.totalSolved).isEqualTo(2)
+        assertThat(correct.progress.totalCorrect).isEqualTo(1)
+        assertThat(correct.progress.xp).isEqualTo(GameRules.WRONG_XP + GameRules.CORRECT_XP)
+    }
+
+    @Test
+    fun practiceAnswerTriggersDailyGoalBonusOnTenthTask() {
+        var p = GameProgress()
+        var goalBonus = 0
+        var lastCombo = 0
+        repeat(GameRules.DAILY_GOAL_TASKS) {
+            val outcome = GameEngine.practiceAnswer(p, day1, isCorrect = true, taskId = "t$it")
+            goalBonus = outcome.goalBonus
+            lastCombo = outcome.combo
+            p = outcome.progress
+        }
+        assertThat(goalBonus).isEqualTo(GameRules.DAILY_GOAL_BONUS_XP)
+        assertThat(lastCombo).isEqualTo(GameRules.DAILY_GOAL_TASKS)
+        assertThat(p.daily.dailyGoalRewarded).isTrue()
+        assertThat(p.daily.tasksSolvedToday).isEqualTo(GameRules.DAILY_GOAL_TASKS)
+        // Комбо ограничено +10 за ответ.
+        val next = GameEngine.practiceAnswer(p, day1, isCorrect = true, taskId = "extra")
+        assertThat(next.comboBonus).isEqualTo(10)
+        assertThat(next.goalBonus).isEqualTo(0)
+    }
+
+    @Test
+    fun recordBlitzKeepsBestScoreAndCountsRuns() {
+        var p = GameEngine.recordBlitz(GameProgress(), correct = 6)
+        assertThat(p.bestBlitzScore).isEqualTo(6)
+        assertThat(p.blitzRuns).isEqualTo(1)
+
+        p = GameEngine.recordBlitz(p, correct = 4)
+        assertThat(p.bestBlitzScore).isEqualTo(6)
+        assertThat(p.blitzRuns).isEqualTo(2)
+
+        p = GameEngine.recordBlitz(p, correct = GameRules.BLITZ_QUESTIONS)
+        assertThat(p.bestBlitzScore).isEqualTo(GameRules.BLITZ_QUESTIONS)
+        assertThat(p.blitzRuns).isEqualTo(3)
+    }
 }

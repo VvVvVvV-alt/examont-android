@@ -1,5 +1,7 @@
 package com.examont.app.ui.collection
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,15 +42,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.examont.app.theme.ExamontColor
+import com.examont.app.ui.common.AnimatedAppear
+import com.examont.app.ui.common.AnswerOption
+import com.examont.app.ui.common.BobrsvetMascot
 import com.examont.app.ui.common.ErrorScreen
+import com.examont.app.ui.common.MascotMood
+import com.examont.app.ui.common.OptionState
 import com.examont.app.ui.common.RewardedAdDialog
+import com.examont.app.ui.common.findActivity
+import com.examont.app.ui.common.optionLetter
 import com.examont.app.ui.task.HintUiState
 import com.examont.core.game.AccessState
 import com.examont.core.game.CollectionProgress
@@ -62,7 +73,6 @@ import com.examont.core.model.Variant
 fun CollectionScreen(
     collectionId: String,
     onBack: () -> Unit,
-    onOpenSubscription: () -> Unit,
     onGoHome: () -> Unit,
     viewModel: CollectionViewModel = hiltViewModel()
 ) {
@@ -75,6 +85,8 @@ fun CollectionScreen(
     val message by viewModel.message.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     var showAd by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val activity = remember(context) { context.findActivity() }
 
     LaunchedEffect(message) {
         val text = message
@@ -92,6 +104,15 @@ fun CollectionScreen(
                 viewModel.grantAdReward()
             }
         )
+    }
+
+    val onWatchAd: () -> Unit = {
+        val act = activity
+        if (act != null) {
+            viewModel.showRewardedAd(act) { showAd = true }
+        } else {
+            showAd = true
+        }
     }
 
     val collection = viewModel.collection()
@@ -153,8 +174,7 @@ fun CollectionScreen(
                     onSelectVariant = viewModel::selectVariant,
                     onCheck = viewModel::checkAnswer,
                     onHint = viewModel::requestHint,
-                    onNext = viewModel::nextTask,
-                    onOpenSubscription = onOpenSubscription
+                    onNext = viewModel::nextTask
                 )
                 cp.finished -> CompletionContent(
                     collection = collection,
@@ -164,8 +184,7 @@ fun CollectionScreen(
                 access is AccessState.Locked -> PaywallContent(
                     daily = daily,
                     onClaimBonus = viewModel::claimDailyBonus,
-                    onWatchAd = { showAd = true },
-                    onOpenSubscription = onOpenSubscription,
+                    onWatchAd = onWatchAd,
                     onGoHome = onGoHome
                 )
                 currentTask != null -> TaskContent(
@@ -178,8 +197,7 @@ fun CollectionScreen(
                     onSelectVariant = viewModel::selectVariant,
                     onCheck = viewModel::checkAnswer,
                     onHint = viewModel::requestHint,
-                    onNext = viewModel::nextTask,
-                    onOpenSubscription = onOpenSubscription
+                    onNext = viewModel::nextTask
                 )
                 else -> ErrorScreen(message = "Задание не найдено") { onBack() }
             }
@@ -198,17 +216,20 @@ private fun TaskContent(
     onSelectVariant: (String) -> Unit,
     onCheck: () -> Unit,
     onHint: () -> Unit,
-    onNext: () -> Unit,
-    onOpenSubscription: () -> Unit
+    onNext: () -> Unit
 ) {
     val answeredCount = ui.currentIndex + if (checked != null) 1 else 0
-    val fraction = (answeredCount.toFloat() / collection.size).coerceIn(0f, 1f)
+    val fraction by animateFloatAsState(
+        targetValue = (answeredCount.toFloat() / collection.size).coerceIn(0f, 1f),
+        animationSpec = tween(500),
+        label = "collectionTaskProgress"
+    )
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 28.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(
@@ -220,7 +241,7 @@ private fun TaskContent(
                 text = "Задание ${ui.currentIndex + 1} из ${collection.size}",
                 style = MaterialTheme.typography.labelLarge,
                 color = ExamontColor.Primary,
-                fontWeight = FontWeight.SemiBold
+                fontWeight = FontWeight.Bold
             )
             Text(
                 text = "Верно: ${cp.correct} · Ошибок: ${cp.wrong}",
@@ -230,7 +251,7 @@ private fun TaskContent(
         }
         LinearProgressIndicator(
             progress = { fraction },
-            modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
+            modifier = Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp)),
             color = ExamontColor.Primary,
             trackColor = ExamontColor.SurfaceVariant
         )
@@ -241,40 +262,63 @@ private fun TaskContent(
 
         Card(
             modifier = Modifier.fillMaxWidth(),
-            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+            shape = RoundedCornerShape(24.dp),
+            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+            colors = CardDefaults.cardColors(containerColor = ExamontColor.Surface)
         ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text(
-                    text = "${currentTask.subject} · ${currentTask.topic} · ${currentTask.year}",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Text(
-                    text = currentTask.text,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = "Источник: ${currentTask.source} (${currentTask.license})",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+            Column {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            Brush.horizontalGradient(listOf(ExamontColor.Primary, Color(0xFF7B6CFF)))
+                        )
+                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                ) {
+                    Text(
+                        text = "${currentTask.subject} · ${currentTask.topic} · ${currentTask.year}",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = Color.White,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = currentTask.text,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = ExamontColor.OnSurface
+                    )
+                    Text(
+                        text = "Источник: ${currentTask.source} (${currentTask.license})",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = ExamontColor.OnSurfaceVariant
+                    )
+                }
             }
         }
 
         Text(
             text = "Выберите ответ:",
-            style = MaterialTheme.typography.titleMedium
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold
         )
 
-        currentTask.variants.forEach { variant ->
-            VariantButton(
-                variant = variant,
+        currentTask.variants.forEachIndexed { index, variant ->
+            val state = when {
+                checked == null -> OptionState.IDLE
+                variant.id == checked.task.correctVariantId -> OptionState.CORRECT
+                variant.id == ui.selectedVariantId -> OptionState.WRONG
+                else -> OptionState.IDLE
+            }
+            AnswerOption(
+                letter = optionLetter(index),
+                text = variant.text,
                 selected = ui.selectedVariantId == variant.id,
-                checked = checked,
+                state = state,
+                enabled = checked == null,
                 onClick = { onSelectVariant(variant.id) }
             )
         }
@@ -283,7 +327,8 @@ private fun TaskContent(
             Button(
                 onClick = onCheck,
                 enabled = ui.selectedVariantId != null,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().height(54.dp),
+                shape = RoundedCornerShape(18.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = ExamontColor.Primary,
                     contentColor = Color.White,
@@ -291,12 +336,13 @@ private fun TaskContent(
                     disabledContentColor = ExamontColor.OnSurfaceVariant
                 )
             ) {
-                Text(text = "Проверить", fontWeight = FontWeight.SemiBold)
+                Text(text = "Проверить", fontWeight = FontWeight.Bold)
             }
             Button(
                 onClick = onHint,
                 enabled = ui.hint !is HintUiState.Loading,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+                shape = RoundedCornerShape(18.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = ExamontColor.Secondary,
                     contentColor = ExamontColor.OnSecondary,
@@ -306,30 +352,32 @@ private fun TaskContent(
             ) {
                 Text(
                     text = if (ui.hint is HintUiState.Loading) "Формирую подсказку…" else "Не понял · подсказка",
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.Bold
                 )
             }
         }
 
-        HintSection(
-            hint = ui.hint,
-            onOpenSubscription = onOpenSubscription
-        )
+        HintSection(hint = ui.hint)
 
         if (checked != null) {
-            ResultCard(checked = checked)
-            Button(
-                onClick = onNext,
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = ExamontColor.Primary,
-                    contentColor = Color.White
-                )
-            ) {
-                Text(
-                    text = if (checked.outcome.finishedCollection) "Завершить сборник 🎉" else "Далее →",
-                    fontWeight = FontWeight.SemiBold
-                )
+            AnimatedAppear(delayMillis = 30) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ResultCard(checked = checked)
+                    Button(
+                        onClick = onNext,
+                        modifier = Modifier.fillMaxWidth().height(54.dp),
+                        shape = RoundedCornerShape(18.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = ExamontColor.Primary,
+                            contentColor = Color.White
+                        )
+                    ) {
+                        Text(
+                            text = if (checked.outcome.finishedCollection) "Завершить сборник 🎉" else "Далее →",
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
             }
         }
     }
@@ -355,50 +403,7 @@ private fun AccessNote(access: AccessState) {
 }
 
 @Composable
-private fun VariantButton(
-    variant: Variant,
-    selected: Boolean,
-    checked: CheckedAnswer?,
-    onClick: () -> Unit
-) {
-    val isCorrectVariant = checked != null && variant.id == checked.task.correctVariantId
-    val isWrongSelected = checked != null && selected && !isCorrectVariant
-
-    val container = when {
-        isCorrectVariant -> ExamontColor.SuccessContainer
-        isWrongSelected -> ExamontColor.ErrorContainer
-        selected -> ExamontColor.Primary
-        else -> ExamontColor.SurfaceVariant
-    }
-    val content = when {
-        isCorrectVariant -> ExamontColor.Success
-        isWrongSelected -> ExamontColor.Error
-        selected -> Color.White
-        else -> MaterialTheme.colorScheme.onSurface
-    }
-    val suffix = when {
-        isCorrectVariant -> "  ✓"
-        isWrongSelected -> "  ✕"
-        else -> ""
-    }
-
-    Button(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        colors = ButtonDefaults.buttonColors(containerColor = container, contentColor = content)
-    ) {
-        Text(
-            text = variant.text + suffix,
-            fontWeight = if (selected || isCorrectVariant) FontWeight.SemiBold else FontWeight.Normal
-        )
-    }
-}
-
-@Composable
-private fun HintSection(
-    hint: HintUiState,
-    onOpenSubscription: () -> Unit
-) {
+private fun HintSection(hint: HintUiState) {
     when (hint) {
         HintUiState.Idle -> Unit
         HintUiState.Loading -> {
@@ -456,12 +461,9 @@ private fun HintSection(
                         color = ExamontColor.Error
                     )
                     Text(
-                        text = "Подсказки обновятся завтра. Без лимита — в подписке Экзамент Pro.",
+                        text = "Подсказки обновятся завтра.",
                         style = MaterialTheme.typography.bodyMedium
                     )
-                    TextButton(onClick = onOpenSubscription, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
-                        Text("Оформить подписку")
-                    }
                 }
             }
         }
@@ -540,7 +542,6 @@ private fun PaywallContent(
     daily: com.examont.core.game.DailyState,
     onClaimBonus: () -> Unit,
     onWatchAd: () -> Unit,
-    onOpenSubscription: () -> Unit,
     onGoHome: () -> Unit
 ) {
     val adsLeft = (GameRules.MAX_ADS_PER_DAY - daily.adsWatchedToday).coerceAtLeast(0)
@@ -552,7 +553,7 @@ private fun PaywallContent(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Text(text = "🔒", fontSize = 56.sp)
+        BobrsvetMascot(modifier = Modifier.size(132.dp), mood = MascotMood.THINKING)
         Text(
             text = "Бесплатные сборники на сегодня закончились",
             style = MaterialTheme.typography.titleLarge,
@@ -611,17 +612,11 @@ private fun PaywallContent(
         }
         if (adsLeft == 0) {
             Text(
-                text = "Лимит рекламы на сегодня исчерпан — возвращайтесь завтра или оформите подписку.",
+                text = "Лимит рекламы на сегодня исчерпан — возвращайтесь завтра.",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
             )
-        }
-        OutlinedButton(
-            onClick = onOpenSubscription,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Оформить подписку без лимитов")
         }
         TextButton(onClick = onGoHome) {
             Text("← Вернуться к сборникам")
@@ -645,10 +640,11 @@ private fun CompletionContent(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Text(text = "🎉", fontSize = 64.sp)
+        BobrsvetMascot(modifier = Modifier.size(146.dp), mood = MascotMood.CELEBRATING)
         Text(
             text = "Сборник пройден!",
             style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center
         )
         Text(
@@ -688,16 +684,25 @@ private fun CompletionContent(
                 )
             }
         }
+        if (cp.wrong > 0) {
+            Text(
+                text = "Задания с ошибками добавились в «Разбор ошибок» — загляните в профиль, чтобы повторить их.",
+                style = MaterialTheme.typography.labelMedium,
+                color = ExamontColor.OnSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+        }
         Spacer(modifier = Modifier.height(4.dp))
         Button(
             onClick = onGoHome,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().height(54.dp),
+            shape = RoundedCornerShape(18.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = ExamontColor.Primary,
                 contentColor = Color.White
             )
         ) {
-            Text(text = "К другим сборникам", fontWeight = FontWeight.SemiBold)
+            Text(text = "К другим сборникам", fontWeight = FontWeight.Bold)
         }
     }
 }

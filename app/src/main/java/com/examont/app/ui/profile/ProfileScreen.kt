@@ -1,6 +1,11 @@
 package com.examont.app.ui.profile
 
-import androidx.compose.foundation.Image
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,14 +20,15 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -36,15 +42,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.examont.app.R
 import com.examont.app.theme.ExamontColor
+import com.examont.app.ui.common.AnimatedAppear
+import com.examont.app.ui.common.BobrsvetMascot
+import com.examont.app.ui.common.MascotMood
+import com.examont.app.ui.common.SectionTitle
 import com.examont.core.game.GameProgress
 import com.examont.core.game.GameRules
 import com.examont.core.model.Task
@@ -64,7 +75,35 @@ fun ProfileScreen(
     viewModel: ProfileViewModel = hiltViewModel()
 ) {
     val progress by viewModel.progress.collectAsState()
+    val remindersEnabled by viewModel.remindersEnabled.collectAsState()
     var showResetDialog by remember { mutableStateOf(false) }
+    var testSent by remember { mutableStateOf(false) }
+    var pendingTest by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        viewModel.setRemindersEnabled(granted)
+        if (granted && pendingTest) {
+            viewModel.sendTestReminder()
+            testSent = true
+        }
+        pendingTest = false
+    }
+
+    // Запускает запрос разрешения на уведомления (Android 13+), если его ещё нет.
+    val ensureNotificationPermission: (isTest: Boolean, onGranted: () -> Unit) -> Unit = { isTest, onGranted ->
+        val needsPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (needsPermission) {
+            pendingTest = isTest
+            permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            onGranted()
+        }
+    }
 
     if (showResetDialog) {
         AlertDialog(
@@ -72,8 +111,8 @@ fun ProfileScreen(
             title = { Text("Сбросить прогресс?") },
             text = {
                 Text(
-                    "XP, серия, достижения, прогресс сборников и разбор ошибок будут удалены. " +
-                        "Дневные лимиты и реклама тоже обнулятся."
+                    "XP, серия, достижения, прогресс сборников, разбор ошибок, рекорд блица и дневные лимиты будут удалены. " +
+                        "Настройка напоминаний сохранится."
                 )
             },
             confirmButton = {
@@ -93,7 +132,13 @@ fun ProfileScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(text = "Профиль", style = MaterialTheme.typography.titleMedium) },
+                title = {
+                    Text(
+                        text = "Профиль",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                },
                 navigationIcon = {
                     TextButton(onClick = onBack) { Text("← Назад") }
                 },
@@ -109,22 +154,80 @@ fun ProfileScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(start = 16.dp, end = 16.dp, bottom = 28.dp),
+                .padding(start = 16.dp, end = 16.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            LevelCard(progress = progress)
-            StatsGrid(progress = progress)
-            MistakesSection(
-                progress = progress,
-                mistakes = viewModel.mistakes(progress),
-                collectionTitle = { taskId -> viewModel.collectionOf(taskId)?.title },
-                collectionId = { taskId -> viewModel.collectionOf(taskId)?.id },
-                onOpenCollection = onOpenCollection
-            )
-            Text(text = "Достижения", style = MaterialTheme.typography.titleMedium)
-            achievements(progress).forEach { achievement ->
-                AchievementCard(achievement)
+            AnimatedAppear {
+                ProfileHero(progress = progress)
             }
+            AnimatedAppear(delayMillis = 80) {
+                StatsGrid(progress = progress)
+            }
+            AnimatedAppear(delayMillis = 130) {
+                MistakesHeader(progress = progress, mistakesCount = viewModel.mistakes(progress).size)
+            }
+            val mistakes = viewModel.mistakes(progress)
+            if (mistakes.isEmpty()) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = ExamontColor.Surface)
+                ) {
+                    Text(
+                        text = "Ошибок пока нет. Если ошибётесь в задании (в сборнике, блице или случайном задании), " +
+                            "оно попадёт сюда с правильным ответом и объяснением — верный ответ уберёт его из разбора.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = ExamontColor.OnSurfaceVariant,
+                        modifier = Modifier.padding(14.dp)
+                    )
+                }
+            } else {
+                mistakes.forEachIndexed { index, task ->
+                    AnimatedAppear(delayMillis = 60 + index * 50) {
+                        MistakeCard(
+                            task = task,
+                            collectionTitle = viewModel.collectionOf(task.id)?.title,
+                            onRepeat = viewModel.collectionOf(task.id)?.let { collection ->
+                                { onOpenCollection(collection.id) }
+                            }
+                        )
+                    }
+                }
+            }
+
+            AnimatedAppear(delayMillis = 160) {
+                RemindersCard(
+                    enabled = remindersEnabled,
+                    testSent = testSent,
+                    onToggle = { checked ->
+                        testSent = false
+                        if (checked) {
+                            ensureNotificationPermission(false) { viewModel.setRemindersEnabled(true) }
+                        } else {
+                            viewModel.setRemindersEnabled(false)
+                        }
+                    },
+                    onTest = {
+                        ensureNotificationPermission(true) {
+                            viewModel.sendTestReminder()
+                            testSent = true
+                        }
+                    }
+                )
+            }
+
+            Text(
+                text = "Достижения · ${achievements(progress).count { it.unlocked }} из ${achievements(progress).size}",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+            achievements(progress).forEachIndexed { index, achievement ->
+                AnimatedAppear(delayMillis = 50 + index * 35) {
+                    AchievementCard(achievement)
+                }
+            }
+
             TextButton(
                 onClick = { showResetDialog = true },
                 modifier = Modifier.fillMaxWidth()
@@ -135,16 +238,39 @@ fun ProfileScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+            OutlinedButton(
+                onClick = {
+                    // TODO: открыть страницу политики конфиденциальности
+                    // uri Intent::parse("http://example.com/privacy") let { intent ->
+                    //     requireContext().startActivity(intent)
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = "Политика конфиденциальности",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun LevelCard(progress: GameProgress) {
-    val fraction = progress.xpInLevel.toFloat() / GameRules.XP_PER_LEVEL
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = ExamontColor.PrimaryContainer)
+private fun ProfileHero(progress: GameProgress) {
+    val fraction by animateFloatAsState(
+        targetValue = (progress.xpInLevel.toFloat() / GameRules.XP_PER_LEVEL).coerceIn(0f, 1f),
+        animationSpec = tween(650),
+        label = "profileLevel"
+    )
+    val shape = RoundedCornerShape(28.dp)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(
+                Brush.linearGradient(listOf(Color(0xFF4B3AE0), Color(0xFF6C56FF), Color(0xFF9A86FF)))
+            )
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -152,30 +278,36 @@ private fun LevelCard(progress: GameProgress) {
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Image(
-                    painter = painterResource(id = R.drawable.ic_bobrsvet),
-                    contentDescription = "Бобрсвет",
-                    modifier = Modifier.size(56.dp)
+                BobrsvetMascot(
+                    modifier = Modifier.size(104.dp),
+                    mood = if (progress.totalSolved > 0) MascotMood.WAVING else MascotMood.HAPPY
                 )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "Уровень ${progress.level}",
-                        style = MaterialTheme.typography.titleLarge
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = Color.White,
+                        fontWeight = FontWeight.ExtraBold
                     )
                     Text(
-                        text = "${progress.xp} XP всего · до следующего уровня ${GameRules.XP_PER_LEVEL - progress.xpInLevel} XP",
+                        text = "${progress.xp} XP всего",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = Color.White.copy(alpha = 0.9f)
+                    )
+                    Text(
+                        text = "До следующего уровня: ${GameRules.XP_PER_LEVEL - progress.xpInLevel} XP",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Color.White.copy(alpha = 0.82f)
                     )
                 }
             }
             LinearProgressIndicator(
-                progress = { fraction.coerceIn(0f, 1f) },
-                modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
-                color = ExamontColor.Primary,
-                trackColor = Color.White
+                progress = { fraction },
+                modifier = Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp)),
+                color = ExamontColor.Secondary,
+                trackColor = Color.White.copy(alpha = 0.22f)
             )
         }
     }
@@ -184,6 +316,7 @@ private fun LevelCard(progress: GameProgress) {
 @Composable
 private fun StatsGrid(progress: GameProgress) {
     val finished = progress.collections.values.count { it.finished }
+    val totalCollections = 4
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
             ProfileStat("🔥 Серия", "${progress.streak} дн.", "Лучшая: ${progress.bestStreak}", Modifier.weight(1f))
@@ -191,7 +324,11 @@ private fun StatsGrid(progress: GameProgress) {
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
             ProfileStat("✅ Решено", "${progress.totalSolved}", "Заданий всего", Modifier.weight(1f))
-            ProfileStat("📚 Сборники", "$finished из 4", "Пройдено полностью", Modifier.weight(1f))
+            ProfileStat("⚡ Блиц", "${progress.bestBlitzScore}/${GameRules.BLITZ_QUESTIONS}", "Запусков: ${progress.blitzRuns}", Modifier.weight(1f))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+            ProfileStat("🎲 Случайные", "${progress.randomSolved}", "Решено в режиме", Modifier.weight(1f))
+            ProfileStat("📚 Сборники", "$finished из $totalCollections", "Пройдено полностью", Modifier.weight(1f))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
             ProfileStat("📅 Сегодня", "${progress.daily.tasksSolvedToday}", "Заданий за день", Modifier.weight(1f))
@@ -202,61 +339,42 @@ private fun StatsGrid(progress: GameProgress) {
 
 @Composable
 private fun ProfileStat(title: String, value: String, caption: String, modifier: Modifier) {
-    Card(modifier = modifier) {
+    Card(
+        modifier = modifier,
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = ExamontColor.Surface)
+    ) {
         Column(modifier = Modifier.padding(12.dp)) {
             Text(
                 text = title,
                 style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = ExamontColor.OnSurfaceVariant
             )
             Text(
                 text = value,
                 style = MaterialTheme.typography.titleLarge,
-                color = ExamontColor.Primary
+                color = ExamontColor.Primary,
+                fontWeight = FontWeight.Bold
             )
             Text(
                 text = caption,
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = ExamontColor.OnSurfaceVariant
             )
         }
     }
 }
 
 @Composable
-private fun MistakesSection(
-    progress: GameProgress,
-    mistakes: List<Task>,
-    collectionTitle: (String) -> String?,
-    collectionId: (String) -> String?,
-    onOpenCollection: (String) -> Unit
-) {
-    Text(
-        text = if (mistakes.isEmpty()) "Разбор ошибок" else "Разбор ошибок · ${mistakes.size}",
-        style = MaterialTheme.typography.titleMedium
-    )
-    if (mistakes.isEmpty()) {
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = ExamontColor.Surface)
-        ) {
-            Text(
-                text = "Ошибок пока нет. Если ошибётесь в задании, оно попадёт сюда " +
-                    "с правильным ответом и объяснением — верный ответ в сборнике уберёт его из разбора.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(14.dp)
-            )
+private fun MistakesHeader(progress: GameProgress, mistakesCount: Int) {
+    SectionTitle(
+        title = if (mistakesCount == 0) "Разбор ошибок" else "Разбор ошибок · $mistakesCount",
+        subtitle = if (mistakesCount == 0) {
+            "Здесь появятся задания, в которых вы ошиблись"
+        } else {
+            "Верный ответ убирает задание из разбора"
         }
-        return
-    }
-    mistakes.forEach { task ->
-        MistakeCard(
-            task = task,
-            collectionTitle = collectionTitle(task.id),
-            onRepeat = collectionId(task.id)?.let { id -> { onOpenCollection(id) } }
-        )
-    }
+    )
 }
 
 @Composable
@@ -268,6 +386,7 @@ private fun MistakeCard(
     val correctText = task.variants.firstOrNull { it.id == task.correctVariantId }?.text
     Card(
         modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = ExamontColor.ErrorContainer)
     ) {
         Column(
@@ -275,10 +394,10 @@ private fun MistakeCard(
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Text(
-                text = "${task.subject} · ${task.topic}" + (collectionTitle?.let { " · $it" } ?: ""),
+                text = "🔁 ${task.subject} · ${task.topic}" + (collectionTitle?.let { " · $it" } ?: ""),
                 style = MaterialTheme.typography.labelMedium,
                 color = ExamontColor.Error,
-                fontWeight = FontWeight.SemiBold
+                fontWeight = FontWeight.Bold
             )
             Text(text = task.text, style = MaterialTheme.typography.bodyLarge)
             if (correctText != null) {
@@ -292,13 +411,72 @@ private fun MistakeCard(
                 Text(
                     text = explanation,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = ExamontColor.OnSurfaceVariant
                 )
             }
             if (onRepeat != null) {
-                TextButton(onClick = onRepeat, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
-                    Text("Повторить в сборнике →")
+                TextButton(
+                    onClick = onRepeat,
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
+                ) {
+                    Text("Повторить в сборнике →", fontWeight = FontWeight.Bold)
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RemindersCard(
+    enabled: Boolean,
+    testSent: Boolean,
+    onToggle: (Boolean) -> Unit,
+    onTest: () -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(containerColor = ExamontColor.Surface)
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                BobrsvetMascot(modifier = Modifier.size(46.dp), mood = MascotMood.HAPPY)
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "🔔 Напоминания",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "Каждый день в 19:00 Бобрсвет напомнит позаниматься 5–10 минут",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ExamontColor.OnSurfaceVariant
+                    )
+                }
+                Switch(
+                    checked = enabled,
+                    onCheckedChange = onToggle,
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = Color.White,
+                        checkedTrackColor = ExamontColor.Primary
+                    )
+                )
+            }
+            TextButton(
+                onClick = onTest,
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp)
+            ) {
+                Text(
+                    text = if (testSent) "✅ Уведомление отправлено — проверьте шторку" else "Показать пример уведомления",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold
+                )
             }
         }
     }
@@ -308,8 +486,9 @@ private fun MistakeCard(
 private fun AchievementCard(achievement: Achievement) {
     Card(
         modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
-            containerColor = if (achievement.unlocked) ExamontColor.SuccessContainer else ExamontColor.SurfaceVariant
+            containerColor = if (achievement.unlocked) ExamontColor.SuccessContainer else ExamontColor.Surface
         )
     ) {
         Row(
@@ -319,29 +498,30 @@ private fun AchievementCard(achievement: Achievement) {
         ) {
             Box(
                 modifier = Modifier
-                    .size(42.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(if (achievement.unlocked) Color.White else ExamontColor.Surface),
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(if (achievement.unlocked) Color.White else ExamontColor.SurfaceVariant),
                 contentAlignment = Alignment.Center
             ) {
-                Text(text = if (achievement.unlocked) achievement.icon else "🔒", fontSize = 20.sp)
+                Text(text = if (achievement.unlocked) achievement.icon else "🔒", fontSize = 21.sp)
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = achievement.title,
                     style = MaterialTheme.typography.titleMedium,
-                    color = if (achievement.unlocked) ExamontColor.Success else MaterialTheme.colorScheme.onSurfaceVariant
+                    fontWeight = FontWeight.Bold,
+                    color = if (achievement.unlocked) ExamontColor.Success else ExamontColor.OnSurfaceVariant
                 )
                 Text(
                     text = achievement.description,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MaterialTheme.typography.bodySmall,
+                    color = ExamontColor.OnSurfaceVariant
                 )
             }
             Text(
                 text = if (achievement.unlocked) "Получено" else "Закрыто",
                 style = MaterialTheme.typography.labelSmall,
-                color = if (achievement.unlocked) ExamontColor.Success else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (achievement.unlocked) ExamontColor.Success else ExamontColor.OnSurfaceVariant,
                 fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.End
             )
@@ -385,5 +565,17 @@ private fun achievements(p: GameProgress): List<Achievement> = listOf(
         title = "Второй шанс",
         description = "Получить дополнительные задания за рекламу",
         unlocked = p.adsWatchedTotal >= 1
+    ),
+    Achievement(
+        icon = "⚡",
+        title = "Блиц-мастер",
+        description = "Ответить верно на все ${GameRules.BLITZ_QUESTIONS} вопросов блица",
+        unlocked = p.bestBlitzScore >= GameRules.BLITZ_QUESTIONS
+    ),
+    Achievement(
+        icon = "🎲",
+        title = "Джокер",
+        description = "Решить 10 случайных заданий",
+        unlocked = p.randomSolved >= 10
     )
 )

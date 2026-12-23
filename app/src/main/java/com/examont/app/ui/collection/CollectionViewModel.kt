@@ -1,7 +1,9 @@
 package com.examont.app.ui.collection
 
+import android.app.Activity
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.examont.app.ads.AdsManager
 import com.examont.app.data.GameRepository
 import com.examont.app.ui.task.HintUiState
 import com.examont.core.game.AnswerOutcome
@@ -36,7 +38,8 @@ data class CollectionUiState(
 class CollectionViewModel @Inject constructor(
     private val collectionRepository: CollectionRepository,
     private val gameRepository: GameRepository,
-    private val requestAiHintUseCase: RequestAiHintUseCase
+    private val requestAiHintUseCase: RequestAiHintUseCase,
+    private val adsManager: AdsManager
 ) : ViewModel() {
 
     val progress: StateFlow<GameProgress> = gameRepository.progress
@@ -133,6 +136,16 @@ class CollectionViewModel @Inject constructor(
         } else {
             "Лимит рекламы на сегодня исчерпан"
         }
+    }
+
+    /** Показывает реальный rewarded-ролик РСЯ (Яндекс); если он недоступен — вызывает [onUnavailable]. */
+    fun showRewardedAd(activity: Activity, onUnavailable: () -> Unit) {
+        adsManager.show(
+            activity = activity,
+            onReward = { grantAdReward() },
+            onDismiss = {},
+            onUnavailable = onUnavailable
+        )
     }
 
     fun consumeMessage() {
